@@ -53,7 +53,13 @@ export function InteractiveGridBackdrop() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || typeof canvas.getContext !== 'function') return;
+    if (
+      !canvas ||
+      typeof canvas.getContext !== 'function' ||
+      (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))
+    ) {
+      return;
+    }
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
