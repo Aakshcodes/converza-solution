@@ -60,6 +60,10 @@ describe('App routes, filtering, and theme toggle', () => {
 
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(window.localStorage.getItem('converza-theme')).toBe('dark');
+    expect(document.querySelector('canvas.interactive-grid-canvas')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
   });
 
   it('renders helpful 404 page for unknown slugs', () => {
