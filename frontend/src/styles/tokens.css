@@ -96,69 +96,89 @@
   --shadow-1: 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0), 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-2: 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0), 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
   --shadow-3: 0 0 0 0 rgba(0, 0, 0, 0), 0 0 0 0 rgba(0, 0, 0, 0), 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
-  --shadow-card-hover: 0 12px 24px -6px rgba(3, 7, 18, 0.1), 0 4px 10px -2px rgba(37, 99, 235, 0.08);
+  --shadow-card-hover: 0 16px 32px -10px rgba(3, 7, 18, 0.13), 0 6px 14px -4px rgba(37, 99, 235, 0.12);
+  --shadow-pill-hover: 0 6px 14px -4px rgba(3, 7, 18, 0.1), 0 2px 6px -2px rgba(37, 99, 235, 0.08);
 
-  /* Motion */
-  --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-base: 240ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-theme: 260ms cubic-bezier(0.2, 0, 0, 1);
-  --transition-carousel: 360ms cubic-bezier(0.22, 1, 0.36, 1);
-  --transition-spring: 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Gaussian Glass & Blur (active in night mode) */
+  --gauss-blur-sm: none;
+  --gauss-blur-md: none;
+  --gauss-blur-lg: none;
+  --gauss-inner-highlight: 0 0 0 0 transparent;
+  --color-glass-panel: var(--color-surface-muted);
+  --color-glass-border: var(--color-border-default);
+
+  /* Motion (Buttery-smooth GPU curves) */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+  --transition-fast: 210ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-base: 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-hover: 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-theme: 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-carousel: 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-spring: 440ms cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Layout */
   --container-max: 1680px;
   --reading-max: 65ch;
 }
 
-/* Night (Dark) Theme inspired by the obsidian Workspace CRM reference */
+/* Night (Dark) Theme with atmospheric Gaussian glow & frosted glass blur */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
   --color-text-primary: #f8fafc;
-  --color-text-secondary: #b4bccb; /* >= 8.2:1 on #090a0e and #141720 */
-  --color-text-tertiary: #8d96a8;
-  --color-text-inverse: #090a0e;
+  --color-text-secondary: #c0c8d8; /* >= 8.5:1 on translucent obsidian glass */
+  --color-text-tertiary: #94a0b8;
+  --color-text-inverse: #06080f;
 
-  --color-surface-strong: #090a0e; /* Deep obsidian page canvas */
-  --color-surface-muted: #141720;  /* Elevated dark slate card */
-  --color-surface-subtle: #1b1f2a; /* Secondary dark pill/panel surface */
-  --color-surface-hover: #242938;
+  --color-surface-strong: #06080f; /* Deep obsidian night canvas */
+  --color-surface-muted: rgba(15, 20, 34, 0.56);  /* Frosted Gaussian glass card */
+  --color-surface-subtle: rgba(21, 28, 46, 0.5);  /* Secondary translucent glass panel */
+  --color-surface-hover: rgba(34, 44, 72, 0.68);
   --color-surface-base: #ffffff;   /* Crisp high-contrast inverted pills */
-  --color-surface-dark: #05060a;
-  --color-header-bg: rgba(9, 10, 14, 0.9);
+  --color-surface-dark: #04060c;
+  --color-header-bg: rgba(7, 10, 18, 0.62);
+  --color-glass-panel: rgba(13, 18, 32, 0.78);
+  --color-glass-border: rgba(148, 163, 184, 0.24);
 
-  --color-border-default: rgba(255, 255, 255, 0.11);
+  --color-border-default: rgba(255, 255, 255, 0.12);
   --color-border-strong: rgba(255, 255, 255, 0.22);
   --color-chrome-border: rgba(148, 163, 184, 0.28);
 
   --color-btn-primary-bg: #ffffff;
-  --color-btn-primary-text: #090a0e;
+  --color-btn-primary-text: #06080f;
   --color-btn-primary-hover-bg: #e2e8f0;
-  --color-btn-secondary-bg: #1b1f2a;
-  --color-btn-secondary-hover-bg: linear-gradient(135deg, #222736 0%, #191d28 100%);
+  --color-btn-secondary-bg: rgba(23, 30, 48, 0.64);
+  --color-btn-secondary-hover-bg: linear-gradient(135deg, rgba(35, 45, 72, 0.82) 0%, rgba(22, 29, 46, 0.78) 100%);
 
   --color-accent-primary: #60a5fa;
   --color-accent-electric: #38bdf8;
-  --color-accent-primary-soft: rgba(37, 99, 235, 0.18);
-  --color-accent-primary-border: rgba(56, 189, 248, 0.35);
-  --gradient-chrome: linear-gradient(135deg, #1e2330 0%, #151923 100%);
-  --color-spotlight: rgba(56, 189, 248, 0.085);
-  --color-spotlight-border: rgba(56, 189, 248, 0.32);
-  --color-grid-line: rgba(255, 255, 255, 0.045);
+  --color-accent-primary-soft: rgba(37, 99, 235, 0.22);
+  --color-accent-primary-border: rgba(56, 189, 248, 0.38);
+  --gradient-chrome: linear-gradient(135deg, rgba(30, 39, 62, 0.72) 0%, rgba(19, 25, 42, 0.68) 100%);
+  --color-spotlight: rgba(56, 189, 248, 0.16);
+  --color-spotlight-border: rgba(56, 189, 248, 0.42);
+  --color-grid-line: rgba(148, 163, 184, 0.055);
 
-  --color-status-success-bg: rgba(16, 185, 129, 0.16);
+  --gauss-blur-sm: blur(14px) saturate(145%);
+  --gauss-blur-md: blur(22px) saturate(160%);
+  --gauss-blur-lg: blur(32px) saturate(175%);
+  --gauss-inner-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+
+  --color-status-success-bg: rgba(16, 185, 129, 0.18);
   --color-status-success-text: #6ee7b7;
-  --color-status-success-border: rgba(16, 185, 129, 0.34);
-  --color-status-warn-bg: rgba(245, 158, 11, 0.16);
-  --color-status-warn-surface: #1b1710;
+  --color-status-success-border: rgba(16, 185, 129, 0.38);
+  --color-status-warn-bg: rgba(245, 158, 11, 0.18);
+  --color-status-warn-surface: rgba(36, 28, 14, 0.62);
   --color-status-warn-text: #fcd34d;
-  --color-status-warn-border: rgba(245, 158, 11, 0.35);
-  --color-status-error-bg: rgba(239, 68, 68, 0.16);
+  --color-status-warn-border: rgba(245, 158, 11, 0.38);
+  --color-status-error-bg: rgba(239, 68, 68, 0.18);
   --color-status-error-text: #fca5a5;
   --color-status-error-border: #f87171;
 
-  --shadow-1: 0 1px 2px 0 rgba(0, 0, 0, 0.45);
-  --shadow-2: 0 8px 20px -4px rgba(0, 0, 0, 0.55);
-  --shadow-3: 0 18px 36px -8px rgba(0, 0, 0, 0.7);
-  --shadow-card-hover: 0 14px 28px -6px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(56, 189, 248, 0.25);
+  --shadow-1: 0 2px 8px -2px rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 12px 28px -6px rgba(0, 0, 0, 0.62);
+  --shadow-3: 0 24px 48px -12px rgba(0, 0, 0, 0.78);
+  --shadow-card-hover: 0 22px 44px -10px rgba(0, 0, 0, 0.75), 0 0 28px -6px rgba(56, 189, 248, 0.24), 0 0 0 1px rgba(56, 189, 248, 0.32);
+  --shadow-pill-hover: 0 10px 22px -6px rgba(0, 0, 0, 0.6), 0 0 16px -4px rgba(56, 189, 248, 0.24), 0 0 0 1px rgba(56, 189, 248, 0.28);
 }

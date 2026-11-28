@@ -53,6 +53,32 @@ describe('Interactive sliders and Quick Links', () => {
     // Direct tab jump works
     await user.click(screen.getByRole('tab', { name: /05\s*Custom Software Development/i }));
     expect(screen.getByText(/^05 \/ /)).toBeInTheDocument();
+
+    // Clicking a peeking inactive slide focuses that scenario
+    await user.click(screen.getByRole('button', { name: /focus custom crm scenario/i }));
+    expect(screen.getByText(/^06 \/ /)).toBeInTheDocument();
+  });
+
+  it('switches ServiceShowcaseSlider between Carousel and Vertical scroll views', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ServiceShowcaseSlider />);
+
+    const carouselBtn = screen.getByRole('button', { name: /^carousel$/i });
+    const verticalBtn = screen.getByRole('button', { name: /vertical scroll/i });
+    expect(carouselBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(verticalBtn).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(verticalBtn);
+    expect(verticalBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('region', { name: /service workflow scenarios vertical scroll/i }),
+    ).toBeInTheDocument();
+
+    await user.click(carouselBtn);
+    expect(carouselBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByRole('region', { name: /service workflow scenarios$/i }),
+    ).toBeInTheDocument();
   });
 
   it('opens and closes the Header Quick Links menu cleanly', async () => {

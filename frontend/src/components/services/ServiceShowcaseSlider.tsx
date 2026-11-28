@@ -6,7 +6,7 @@ import {
   GalleryHorizontalEnd,
   Rows3,
 } from 'lucide-react';
-import { SERVICES, type ServiceOffering } from '../../content/services';
+import { SERVICES, type ServiceOffering, type ServiceSlug } from '../../content/services';
 import { useInquiry } from '../../features/inquiries/inquiryContextState';
 import { spotlightHandlers } from '../../utils/usePointerGlow';
 import { Badge } from '../ui/Badge';
@@ -19,7 +19,7 @@ interface ShowcaseCardContentProps {
   service: ServiceOffering;
   idx: number;
   isActive: boolean;
-  onEnquire: (serviceSlug: string, triggerElement: HTMLButtonElement) => void;
+  onEnquire: (serviceSlug: ServiceSlug, triggerElement: HTMLButtonElement) => void;
 }
 
 function ShowcaseCardContent({
@@ -34,6 +34,7 @@ function ShowcaseCardContent({
   return (
     <article
       className={`showcase-card spotlight-card ${isActive ? 'is-active' : ''}`}
+      aria-hidden={!isActive}
       {...spotlightHandlers}
     >
       <div className="showcase-card-body">
@@ -197,7 +198,7 @@ export function ServiceShowcaseSlider() {
     else goPrev();
   };
 
-  const handleEnquire = (serviceSlug: string, triggerElement: HTMLButtonElement) => {
+  const handleEnquire = (serviceSlug: ServiceSlug, triggerElement: HTMLButtonElement) => {
     openInquiry({
       service: serviceSlug,
       triggerElement,
@@ -328,7 +329,6 @@ export function ServiceShowcaseSlider() {
                     <div
                       key={service.slug}
                       className={`showcase-slide ${getSlideStateClass(idx)}`}
-                      aria-hidden={!isActive}
                     >
                       <ShowcaseCardContent
                         service={service}

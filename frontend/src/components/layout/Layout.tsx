@@ -4,6 +4,7 @@ import { InquiryDialog } from '../inquiry/InquiryDialog';
 import { ScrollProgressBar } from '../ui/ScrollProgressBar';
 import { Footer } from './Footer';
 import { Header } from './Header';
+import { NightGaussBackdrop } from './NightGaussBackdrop';
 import { QuickUtilityDock } from './QuickUtilityDock';
 
 export function Layout() {
@@ -25,7 +26,8 @@ export function Layout() {
   }, [pathname, hash]);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="layout-root" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      <NightGaussBackdrop />
       <ScrollProgressBar />
 
       <a href="#main-content" className="skip-link">
@@ -34,7 +36,7 @@ export function Layout() {
 
       <Header />
 
-      <main id="main-content" style={{ flex: 1 }}>
+      <main id="main-content" style={{ flex: 1, position: 'relative', zIndex: 1 }}>
         <Outlet />
       </main>
 
