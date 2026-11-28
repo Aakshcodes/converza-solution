@@ -115,7 +115,7 @@ export function Login() {
         <section className="orion-brand-panel" aria-label="Converza client workspace highlights">
           <div className="orion-brand-center">
             <img
-              src="/brand/converza-orbital-mark.svg"
+              src={`${import.meta.env.BASE_URL}brand/converza-orbital-mark.svg`}
               alt=""
               width={54}
               height={42}

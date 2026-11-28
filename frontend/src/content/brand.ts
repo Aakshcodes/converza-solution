@@ -19,10 +19,10 @@ export const BRAND: BrandConfig = {
   name: 'Converza Solutions',
   shortName: 'Converza',
   tagline: 'Automate. Simplify. Grow.',
-  wideLogoSrc: '/brand/converza-logo.jpg',
+  wideLogoSrc: `${import.meta.env.BASE_URL}brand/converza-logo.jpg`,
   wideLogoAlt: 'Converza Solutions — Automate. Simplify. Grow.',
   wideLogoDimensions: { width: 1024, height: 576 },
-  squareLogoSrc: '/brand/converza-logo-square.jpg',
+  squareLogoSrc: `${import.meta.env.BASE_URL}brand/converza-logo-square.jpg`,
   squareLogoAlt: 'Converza Solutions emblem — metallic C with blue orbit',
   squareLogoDimensions: { width: 1024, height: 1024 },
   summary:

@@ -11,7 +11,7 @@ import { Services } from './pages/Services';
 export function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <InquiryProvider>
           <Routes>
             <Route path="/login" element={<Login />} />
