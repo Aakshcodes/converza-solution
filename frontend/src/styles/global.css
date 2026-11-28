@@ -1,0 +1,526 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  scroll-padding-top: 92px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent-electric);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: var(--space-2);
+  z-index: 100;
+  background: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: var(--space-4);
+}
+
+.container {
+  width: 100%;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 2.5vw, 40px);
+}
+
+.surface-card {
+  background-color: var(--color-surface-muted);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-1);
+}
+
+.surface-card-inset {
+  background-color: var(--color-surface-strong);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-xs);
+}
+
+/* Shared Buttons */
+.btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+  line-height: 1.25;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  min-height: 44px;
+  padding: 10px 20px;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-base),
+    transform var(--transition-fast);
+  text-align: center;
+  white-space: normal;
+}
+
+.btn svg {
+  transition: transform var(--transition-fast);
+  flex-shrink: 0;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .btn:hover:not(:disabled) .btn-icon-shift {
+    transform: translateX(3px);
+  }
+
+  .btn-primary::after,
+  .btn-inverse::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.14) 48%,
+      transparent 76%
+    );
+    transform: translateX(-115%);
+    transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+
+  .btn-primary:hover:not(:disabled)::after,
+  .btn-inverse:hover:not(:disabled)::after {
+    transform: translateX(115%);
+  }
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.btn-lg {
+  min-height: 48px;
+  padding: 12px 24px;
+  font-size: var(--font-size-md);
+}
+
+.btn-sm {
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: var(--font-size-sm);
+}
+
+.btn-primary {
+  background-color: var(--color-btn-primary-bg);
+  color: var(--color-btn-primary-text);
+  border-color: var(--color-btn-primary-bg);
+  box-shadow: var(--shadow-1);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-btn-primary-hover-bg);
+  border-color: var(--color-accent-electric);
+  box-shadow: 0 6px 16px -4px rgba(3, 7, 18, 0.25), 0 0 0 1px rgba(37, 99, 235, 0.25);
+}
+
+.btn-secondary {
+  background: var(--color-btn-secondary-bg);
+  color: var(--color-text-primary);
+  border-color: var(--color-chrome-border);
+  box-shadow: var(--shadow-1);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-btn-secondary-hover-bg);
+  border-color: var(--color-text-primary);
+}
+
+.btn-inverse {
+  background-color: #ffffff;
+  color: #090a0e;
+  border-color: #cbd5e1;
+}
+
+.btn-inverse:hover:not(:disabled) {
+  background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 55%, #e2e8f0 100%);
+}
+
+.btn-inverse:focus-visible {
+  outline-color: var(--color-accent-cyan);
+}
+
+.btn-ghost {
+  background-color: transparent;
+  color: var(--color-text-primary);
+  border-color: transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background-color: var(--color-surface-subtle);
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.25;
+  border: 1px solid transparent;
+}
+
+.badge-neutral {
+  background: var(--gradient-chrome);
+  color: var(--color-text-primary);
+  border-color: var(--color-chrome-border);
+}
+
+.badge-success {
+  background-color: var(--color-status-success-bg);
+  color: var(--color-status-success-text);
+  border-color: var(--color-status-success-border);
+}
+
+.badge-warn {
+  background-color: var(--color-status-warn-bg);
+  color: var(--color-status-warn-text);
+  border-color: var(--color-status-warn-border);
+}
+
+.badge-error {
+  background-color: var(--color-status-error-bg);
+  color: var(--color-status-error-text);
+  border-color: var(--color-status-error-border);
+}
+
+.badge-info {
+  background-color: var(--color-accent-primary-soft);
+  color: var(--color-accent-primary);
+  border-color: var(--color-accent-primary-border);
+}
+
+.badge-dark {
+  background-color: var(--color-brand-canvas-elevated);
+  color: var(--color-text-on-dark);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+/* Brand Mark */
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-decoration: none;
+  border-radius: var(--radius-xs);
+  padding: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.brand-frame {
+  background-color: var(--color-brand-canvas);
+  border-radius: 10px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.brand-frame--compact {
+  width: 42px;
+  height: 42px;
+  aspect-ratio: 1 / 1;
+  border: 1px solid rgba(203, 213, 225, 0.25);
+  box-shadow: var(--shadow-1);
+}
+
+/* Non-destructive optical crop on 1024x1024 square mark so C + full electric-blue orbit stays bold at 42px */
+.brand-logo-square-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.54);
+  transform-origin: 48% 43%;
+}
+
+.brand-frame--wide {
+  width: 100%;
+  max-width: 280px;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-xs);
+  border: 0;
+}
+
+.brand-logo-wide-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Soft radial vignette blending the dark wide artwork cleanly into dark containers */
+.brand-frame--wide::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 62%,
+    var(--color-brand-canvas) 98%
+  );
+}
+
+.brand-wordmark {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brand-name {
+  font-size: clamp(0.875rem, 3.6vw, var(--font-size-md));
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body,
+.site-header,
+.surface-card,
+.surface-card-inset,
+.service-card,
+.engagement-card,
+.review-slide-card,
+.capability-card,
+.problem-card,
+.workflow-section,
+.workflow-step-card,
+.pipeline-stage-card,
+.ledger-row,
+.example-panel,
+.example-flow-step,
+.example-record-item,
+.inquiry-dialog,
+.inquiry-header,
+.inquiry-footer,
+.inquiry-service-banner,
+.field-control,
+.review-card {
+  transition:
+    background-color var(--transition-theme),
+    color var(--transition-theme),
+    border-color var(--transition-theme);
+}
+
+.brand-tagline {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.25;
+}
+
+.brand-link--inverse .brand-name {
+  color: var(--color-text-on-dark);
+}
+
+.brand-link--inverse .brand-tagline {
+  color: var(--color-text-on-dark-muted);
+}
+
+.brand-link--inverse:focus-visible {
+  outline-color: var(--color-accent-cyan);
+}
+
+/* Scroll Progress Hairline */
+.scroll-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 75;
+  pointer-events: none;
+  background: transparent;
+}
+
+.scroll-progress-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--color-accent-primary), var(--color-accent-electric), var(--color-accent-cyan));
+  will-change: transform;
+}
+
+/* Cursor-reactive Anodized Surface Spotlight */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    var(--color-spotlight),
+    transparent 65%
+  );
+  transition: opacity var(--transition-base);
+  z-index: 0;
+}
+
+.spotlight-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Keyframes for crisp non-AI-slop UI entrances */
+@keyframes uiFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes uiDialogPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes uiDrawerSlideIn {
+  from {
+    opacity: 0.4;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes uiSlidePanel {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Progressive Section Reveal (always visible when JS disabled or reduced motion) */
+.reveal-block {
+  transition:
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-block[data-reveal='pending'] {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.reveal-block[data-reveal='visible'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal-block,
+  .reveal-block[data-reveal='pending'],
+  .reveal-block[data-reveal='visible'] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

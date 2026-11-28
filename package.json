@@ -1,0 +1,15 @@
+{
+  "name": "converza-solutions",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Converza Solutions — Automation and Custom Software Agency (Part A Public Frontend + Part B Backend Handoff)",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "test": "npm --prefix frontend run test",
+    "check": "npm --prefix frontend run typecheck && npm --prefix frontend run lint && npm --prefix frontend run test && npm --prefix frontend run build"
+  }
+}

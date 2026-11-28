@@ -1,0 +1,517 @@
+.orion-page {
+  min-height: 100dvh;
+  background-color: #cec9bf;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 2vw, 32px) clamp(12px, 2.5vw, 40px);
+  transition: background-color var(--transition-theme);
+}
+
+:root[data-theme='dark'] .orion-page {
+  background-color: #141517;
+}
+
+.orion-shell {
+  width: 100%;
+  max-width: var(--container-max);
+  background-color: #101112;
+  border-radius: 22px;
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  box-shadow: 0 28px 70px -18px rgba(16, 17, 18, 0.45);
+}
+
+@media (min-width: 860px) {
+  .orion-shell {
+    min-height: clamp(620px, calc(100dvh - clamp(24px, 4vw, 64px)), 900px);
+    grid-template-columns: minmax(360px, 0.92fr) minmax(0, 1.08fr);
+    gap: 8px;
+  }
+}
+
+/* Left / Top Brand Artwork Panel */
+.orion-brand-panel {
+  position: relative;
+  border-radius: 16px;
+  min-height: 200px;
+  padding: 28px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+  background-image: linear-gradient(
+    153.69deg,
+    rgb(64, 51, 33) 14.286%,
+    rgb(14, 19, 22) 85.714%
+  );
+  animation: orionPanelReveal 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 860px) {
+  .orion-brand-panel {
+    min-height: 100%;
+    padding: clamp(36px, 4vw, 64px) clamp(28px, 3vw, 48px);
+    background-image: linear-gradient(
+      122.53deg,
+      rgb(64, 51, 33) 14.286%,
+      rgb(14, 19, 22) 85.714%
+    );
+  }
+}
+
+.orion-brand-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin-block: auto;
+}
+
+.orion-brand-mark {
+  display: block;
+  flex-shrink: 0;
+  animation: orionFadeUp 650ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+}
+
+.orion-brand-tagline {
+  margin: 0;
+  font-size: clamp(1.3125rem, 2.2vw, 2.125rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  animation: orionFadeUp 560ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+
+.orion-brand-company {
+  display: none;
+  margin: 0;
+  font-size: clamp(0.875rem, 1.1vw, 1.05rem);
+  font-weight: 400;
+  color: #dadada;
+  animation: orionFadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+@media (min-width: 860px) {
+  .orion-brand-center {
+    gap: 24px;
+  }
+
+  .orion-brand-mark {
+    transform: scale(1.3);
+    margin-bottom: 6px;
+  }
+
+  .orion-brand-company {
+    display: block;
+  }
+}
+
+.orion-brand-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  animation: orionFadeUp 460ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both;
+}
+
+@media (min-width: 860px) {
+  .orion-brand-dots {
+    margin-top: 0;
+  }
+}
+
+.orion-dot-btn {
+  appearance: none;
+  border: 0;
+  padding: 6px;
+  margin: -6px;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+}
+
+.orion-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background-color: #65676a;
+  transition: background-color var(--transition-fast), width var(--transition-fast);
+}
+
+.orion-dot-btn.is-active .orion-dot {
+  width: 18px;
+  background-color: #ffffff;
+}
+
+.orion-dot-btn:hover .orion-dot {
+  background-color: #cbd5e1;
+}
+
+/* Right / Bottom White Form Surface */
+.orion-form-surface {
+  background-color: #ffffff;
+  color: #181818;
+  border-radius: 16px;
+  padding: clamp(22px, 3vw, 40px) clamp(20px, 3.5vw, 48px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.orion-surface-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  animation: orionFadeUp 450ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.orion-wordmark {
+  font-size: 16px;
+  font-weight: 700;
+  color: #181818;
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.orion-wordmark:hover {
+  color: #1d4ed8;
+}
+
+.orion-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #52525b;
+  text-decoration: none;
+  padding: 7px 12px;
+  border-radius: 9999px;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.orion-back-link svg {
+  transition: transform var(--transition-fast);
+}
+
+.orion-back-link:hover {
+  background-color: #f4f4f5;
+  color: #181818;
+}
+
+.orion-back-link:hover svg {
+  transform: translateX(-2px);
+}
+
+.orion-form-container {
+  width: 100%;
+  max-width: 420px;
+  margin-inline: auto;
+  margin-block: auto;
+  padding-block: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.orion-title {
+  margin: 0;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: #181818;
+  animation: orionFadeUp 540ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
+}
+
+.orion-subtitle {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #666666;
+  animation: orionFadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 250ms both;
+}
+
+.orion-sso-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.orion-sso-btn {
+  width: 100%;
+  height: 46px;
+  border-radius: 8px;
+  border: 1px solid #d7d7da;
+  background-color: #ffffff;
+  color: #222222;
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.orion-sso-btn--google {
+  animation: orionFadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 340ms both;
+}
+
+.orion-sso-btn--apple {
+  animation: orionFadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 410ms both;
+}
+
+.orion-sso-btn:hover {
+  background-color: #f8fafc;
+  border-color: #9ca3af;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.orion-sso-btn:active {
+  transform: scale(0.99);
+}
+
+.orion-divider {
+  margin: 18px 0 14px;
+  text-align: center;
+  font-size: 13px;
+  color: #666666;
+  animation: orionFadeUp 460ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
+}
+
+.orion-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.orion-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.orion-field--email {
+  animation: orionFadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 550ms both;
+}
+
+.orion-field--password {
+  animation: orionFadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 620ms both;
+}
+
+.orion-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303030;
+}
+
+.orion-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.orion-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #d6d6da;
+  background-color: #ffffff;
+  color: #181818;
+  font-size: 14px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.orion-input--with-toggle {
+  padding-right: 58px;
+}
+
+.orion-input::placeholder {
+  color: #717178;
+}
+
+.orion-input:hover {
+  border-color: #9ca3af;
+}
+
+.orion-input:focus-visible {
+  outline: 2px solid #f6ae29;
+  outline-offset: 1px;
+  border-color: #d97706;
+}
+
+.orion-input[aria-invalid='true'] {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+}
+
+.orion-pw-toggle {
+  position: absolute;
+  right: 8px;
+  border: 0;
+  background: transparent;
+  color: #52525b;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.orion-pw-toggle:hover {
+  background-color: #f4f4f5;
+  color: #181818;
+}
+
+.orion-field-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.orion-submit-btn {
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 8px;
+  background-color: #f6ae29;
+  color: #251900;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+  animation: orionFadeUp 500ms cubic-bezier(0.22, 1, 0.36, 1) 730ms both;
+}
+
+.orion-submit-btn svg {
+  transition: transform var(--transition-fast);
+}
+
+.orion-submit-btn:hover {
+  background-color: #eab308;
+  box-shadow: 0 8px 18px -4px rgba(246, 174, 41, 0.55);
+}
+
+.orion-submit-btn:hover svg {
+  transform: translateX(3px);
+}
+
+.orion-submit-btn:active {
+  transform: scale(0.99);
+}
+
+.orion-forgot-btn {
+  align-self: center;
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #181818;
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+  animation: orionFadeUp 400ms cubic-bezier(0.22, 1, 0.36, 1) 840ms both;
+}
+
+.orion-forgot-btn:hover {
+  background-color: #f4f4f5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.orion-status-note {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.orion-status-link {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@keyframes orionPanelReveal {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes orionFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orion-brand-panel,
+  .orion-brand-mark,
+  .orion-brand-tagline,
+  .orion-brand-company,
+  .orion-brand-dots,
+  .orion-surface-topbar,
+  .orion-title,
+  .orion-subtitle,
+  .orion-sso-btn--google,
+  .orion-sso-btn--apple,
+  .orion-divider,
+  .orion-field--email,
+  .orion-field--password,
+  .orion-submit-btn,
+  .orion-forgot-btn {
+    animation: none !important;
+  }
+}
