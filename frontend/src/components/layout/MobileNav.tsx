@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { X, ArrowUpRight } from 'lucide-react';
+import { X, ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { SERVICES } from '../../content/services';
+import { useOptionalAuth } from '../../features/auth/authContextState';
 import { acquireBodyScrollLock } from '../../utils/scrollLock';
 import { BrandMark } from '../ui/BrandMark';
 import { Button } from '../ui/Button';
@@ -19,6 +20,9 @@ export function MobileNav({
   onOpenInquiry,
   returnFocusTo,
 }: MobileNavProps) {
+  const auth = useOptionalAuth();
+  const firstName = auth?.user?.fullName.trim().split(/\s+/)[0];
+  const isAdmin = auth?.user?.role === 'admin';
   const { pathname } = useLocation();
   const prevPathnameRef = useRef(pathname);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -143,9 +147,22 @@ export function MobileNav({
               onClick={onClose}
               className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
             >
-              <span>Client Login</span>
+              <span>{firstName ? `${firstName} · Client Portal` : 'Client Login / Sign Up'}</span>
               <ArrowUpRight size={16} aria-hidden="true" />
             </NavLink>
+            {isAdmin ? (
+              <NavLink
+                to="/admin"
+                onClick={onClose}
+                className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>Admin Panel</span>
+                </span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </NavLink>
+            ) : null}
 
             <p className="mobile-nav-section-label">Services</p>
             {SERVICES.map((service) => (

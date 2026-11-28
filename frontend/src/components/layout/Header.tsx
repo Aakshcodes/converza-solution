@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ChevronDown, Menu } from 'lucide-react';
+import { ArrowRight, ChevronDown, Menu, ShieldCheck } from 'lucide-react';
 import { SERVICES } from '../../content/services';
+import { useOptionalAuth } from '../../features/auth/authContextState';
 import { useInquiry } from '../../features/inquiries/inquiryContextState';
 import { HELP_ME_CHOOSE_VALUE } from '../../features/inquiries/types';
 import { ServiceIcon } from '../services/ServiceIcon';
@@ -18,7 +19,10 @@ export function Header() {
   const navRef = useRef<HTMLElement | null>(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const auth = useOptionalAuth();
   const { openInquiry } = useInquiry();
+  const firstName = auth?.user?.fullName.trim().split(/\s+/)[0];
+  const isAdmin = auth?.user?.role === 'admin';
 
   useEffect(() => {
     setQuickOpen(false);
@@ -192,8 +196,15 @@ export function Header() {
         <div className="header-actions">
           <ThemeToggle />
 
+          {isAdmin ? (
+            <LinkButton to="/admin" variant="secondary" size="sm" className="header-login-cta">
+              <ShieldCheck size={14} aria-hidden="true" />
+              <span>Admin Panel</span>
+            </LinkButton>
+          ) : null}
+
           <LinkButton to="/login" variant="ghost" size="sm" className="header-login-cta">
-            Client Login
+            {firstName ? `${firstName} · Portal` : 'Client Login'}
           </LinkButton>
 
           <Button

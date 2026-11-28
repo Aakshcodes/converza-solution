@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { SERVICES } from '../../content/services';
+import { trackActivity } from '../../features/activity/tracker';
+import { useOptionalAuth } from '../../features/auth/authContextState';
+import type { AuthUser } from '../../features/auth/types';
 import { useInquiry } from '../../features/inquiries/inquiryContextState';
 import { InquirySubmissionError, submitInquiryDraft } from '../../features/inquiries/submitInquiry';
 import {
@@ -20,12 +23,22 @@ import {
 import { acquireBodyScrollLock } from '../../utils/scrollLock';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { InquiryAuthGate } from './InquiryAuthGate';
 import './inquiry.css';
 
-type DialogStep = 'form' | 'review';
+type DialogStep = 'auth' | 'form' | 'review';
 
 export function InquiryDialog() {
-  const { isOpen, draft, updateDraft, setService, resetDraft, closeInquiry } = useInquiry();
+  const auth = useOptionalAuth();
+  const {
+    isOpen,
+    draft,
+    updateDraft,
+    setService,
+    resetDraft,
+    applyUserProfile,
+    closeInquiry,
+  } = useInquiry();
   const { pathname } = useLocation();
 
   const [step, setStep] = useState<DialogStep>('form');
@@ -37,6 +50,7 @@ export function InquiryDialog() {
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const authFirstFieldRef = useRef<HTMLInputElement | null>(null);
   const serviceSelectRef = useRef<HTMLSelectElement | null>(null);
   const reviewHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
@@ -47,25 +61,47 @@ export function InquiryDialog() {
   const companyId = useId();
   const messageId = useId();
 
-  // Reset transient UI state when dialog opens while preserving in-memory draft fields
+  // Reset transient UI state when dialog opens; require auth popup first when auth is mounted & user is signed out
   useEffect(() => {
     if (!isOpen) return;
-    setStep('form');
+    const initialStep: DialogStep = auth && !auth.user ? 'auth' : 'form';
+    setStep(initialStep);
     setErrors({});
     setSubmitError(null);
     setIsSubmitting(false);
     setHasAttemptedSubmit(false);
     setSubmissionResult(null);
 
+    trackActivity({
+      eventType: 'inquiry_opened',
+      category: 'inquiry',
+      path: pathname,
+      summary: `Opened inquiry dialog (${resolveServiceLabel(draft.service)})`,
+      metadata: { service: draft.service },
+    });
+
     const rafId = window.requestAnimationFrame(() => {
       if (bodyRef.current) {
         bodyRef.current.scrollTop = 0;
       }
-      serviceSelectRef.current?.focus();
+      if (initialStep === 'auth') {
+        authFirstFieldRef.current?.focus();
+      } else {
+        serviceSelectRef.current?.focus();
+      }
     });
 
     return () => window.cancelAnimationFrame(rafId);
+    // Intentionally reset only on open/close transitions so auth login advances via handler/effect below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+
+  // If session finishes loading with an authenticated user while auth gate is open, pre-fill and advance to form
+  useEffect(() => {
+    if (!isOpen || !auth?.user || step !== 'auth') return;
+    applyUserProfile(auth.user);
+    setStep('form');
+  }, [isOpen, auth?.user, step, applyUserProfile]);
 
   // Focus the step's primary anchor deterministically after step/open commit
   useEffect(() => {
@@ -73,7 +109,9 @@ export function InquiryDialog() {
     if (bodyRef.current) {
       bodyRef.current.scrollTop = 0;
     }
-    if (step === 'review') {
+    if (step === 'auth') {
+      authFirstFieldRef.current?.focus();
+    } else if (step === 'review') {
       reviewHeadingRef.current?.focus();
     } else {
       serviceSelectRef.current?.focus();
@@ -170,6 +208,9 @@ export function InquiryDialog() {
     try {
       const result = await submitInquiryDraft(draft, pathname);
       setSubmissionResult(result);
+      if (result.mode === 'submitted' && auth?.user) {
+        void auth.refreshSession();
+      }
       setStep('review');
       window.requestAnimationFrame(() => {
         if (bodyRef.current) {
@@ -223,6 +264,34 @@ export function InquiryDialog() {
     });
   };
 
+  const handleAuthSuccess = (authenticatedUser: AuthUser) => {
+    applyUserProfile(authenticatedUser);
+    setErrors({});
+    setSubmitError(null);
+    setHasAttemptedSubmit(false);
+    setStep('form');
+  };
+
+  const handleRestoreProfile = () => {
+    if (!auth?.user) return;
+    applyUserProfile(auth.user, { overwrite: true });
+    setErrors((prev) => ({
+      ...prev,
+      contactNumber: undefined,
+      workEmail: undefined,
+      companyName: undefined,
+    }));
+    setSubmitError(null);
+  };
+
+  const signedInUser = auth?.user ?? null;
+  const isProfileDirty = Boolean(
+    signedInUser &&
+      (draft.contactNumber !== signedInUser.phoneNumber ||
+        draft.workEmail !== signedInUser.workEmail ||
+        draft.companyName !== signedInUser.companyName),
+  );
+
   const isSubmitted = submissionResult?.mode === 'submitted';
   const phoneDescribedBy = [
     `${phoneId}-hint`,
@@ -258,11 +327,13 @@ export function InquiryDialog() {
               tabIndex={step === 'review' ? -1 : undefined}
               ref={step === 'review' ? reviewHeadingRef : undefined}
             >
-              {step === 'review'
-                ? isSubmitted
-                  ? 'Inquiry received'
-                  : 'Review your inquiry'
-                : 'Make an inquiry'}
+              {step === 'auth'
+                ? 'Sign in to continue'
+                : step === 'review'
+                  ? isSubmitted
+                    ? 'Inquiry received'
+                    : 'Review your inquiry'
+                  : 'Make an inquiry'}
             </h2>
           </div>
 
@@ -276,7 +347,16 @@ export function InquiryDialog() {
           </button>
         </header>
 
-        {step === 'form' ? (
+        {step === 'auth' ? (
+          <InquiryAuthGate
+            selectedServiceLabel={selectedServiceLabel}
+            bodyRef={bodyRef}
+            firstFieldRef={authFirstFieldRef}
+            onAuthenticated={handleAuthSuccess}
+            onContinuePreview={() => setStep('form')}
+            onCancel={closeInquiry}
+          />
+        ) : step === 'form' ? (
           <>
             <div ref={bodyRef} className="inquiry-body">
               <div className="inquiry-service-banner">
@@ -310,6 +390,26 @@ export function InquiryDialog() {
                   </select>
                 </div>
               </div>
+
+              {signedInUser ? (
+                <div className="inquiry-profile-banner" role="note">
+                  <div className="inquiry-profile-copy">
+                    <strong>Signed in as {signedInUser.fullName}</strong>
+                    <span>
+                      Details were auto-filled from your account and remain editable below.
+                    </span>
+                  </div>
+                  {isProfileDirty ? (
+                    <button
+                      type="button"
+                      className="inquiry-profile-reset"
+                      onClick={handleRestoreProfile}
+                    >
+                      Reset to account details
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
 
               {submitError ? (
                 <div className="inquiry-error-summary" role="alert">

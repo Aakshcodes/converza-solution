@@ -302,3 +302,198 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Auth Gate & Signed-In Profile Banner inside InquiryDialog */
+.inquiry-auth-lead {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.inquiry-auth-loading {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.inquiry-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-xs);
+  background-color: var(--color-surface-muted);
+  border: 1px solid var(--color-border-default);
+}
+
+.inquiry-auth-tab {
+  min-height: 40px;
+  border: 0;
+  border-radius: calc(var(--radius-xs) - 2px);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.inquiry-auth-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.inquiry-auth-tab.is-active {
+  background-color: var(--color-surface-strong);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-1);
+}
+
+:root[data-theme='dark'] .inquiry-auth-tab.is-active {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.inquiry-auth-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+@media (min-width: 520px) {
+  .inquiry-auth-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.inquiry-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.inquiry-password-input {
+  padding-right: 44px;
+}
+
+.inquiry-password-toggle {
+  position: absolute;
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.inquiry-password-toggle:hover {
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-subtle);
+}
+
+.inquiry-strength-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inquiry-strength-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  flex: 1;
+}
+
+.inquiry-strength-bar {
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--color-border-default);
+}
+
+.inquiry-strength-bar.is-score-1 {
+  background-color: #dc2626;
+}
+
+.inquiry-strength-bar.is-score-2 {
+  background-color: #d97706;
+}
+
+.inquiry-strength-bar.is-score-3 {
+  background-color: #2563eb;
+}
+
+.inquiry-strength-bar.is-score-4 {
+  background-color: #16a34a;
+}
+
+.inquiry-auth-switch-hint {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.inquiry-auth-inline-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.inquiry-profile-banner {
+  background-color: var(--color-status-success-bg);
+  border: 1px solid var(--color-status-success-border);
+  color: var(--color-status-success-text);
+  border-radius: var(--radius-xs);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.inquiry-profile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+}
+
+.inquiry-profile-copy strong {
+  font-size: var(--font-size-sm);
+}
+
+.inquiry-profile-reset {
+  border: 1px solid var(--color-status-success-border);
+  background: transparent;
+  color: inherit;
+  border-radius: var(--radius-xs);
+  padding: 6px 10px;
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.inquiry-profile-reset:hover {
+  background-color: rgba(22, 163, 74, 0.12);
+}

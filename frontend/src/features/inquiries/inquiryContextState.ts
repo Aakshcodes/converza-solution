@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ServiceSlug } from '../../content/services';
+import type { AuthUser } from '../auth/types';
 import type {
   HELP_ME_CHOOSE_VALUE,
   InquiryDraft,
@@ -19,6 +20,7 @@ export interface InquiryContextValue {
   updateDraft: (patch: Partial<InquiryDraft>) => void;
   setService: (service: ServiceSlug | typeof HELP_ME_CHOOSE_VALUE) => void;
   resetDraft: () => void;
+  applyUserProfile: (user?: AuthUser | null, options?: { overwrite?: boolean }) => void;
 }
 
 export const InquiryContext = createContext<InquiryContextValue | undefined>(undefined);

@@ -15,7 +15,7 @@ export function Footer() {
       <div className="container footer-inner">
         <div className="footer-grid">
           <div>
-            <BrandMark variant="wide" tone="inverse" />
+            <BrandMark variant="compact" tone="inverse" showTagline />
             <p className="footer-summary">{BRAND.summary}</p>
           </div>
 

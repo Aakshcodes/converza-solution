@@ -1,3 +1,4 @@
+import { getStoredAuthToken } from '../auth/authApi';
 import {
   HELP_ME_CHOOSE_VALUE,
   type InquiryDraft,
@@ -63,13 +64,20 @@ export async function submitInquiryDraft(
     };
   }
 
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const token = getStoredAuthToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   let response: Response;
   try {
     response = await fetch(`${trimmedBase}/api/inquiries`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      credentials: 'include',
+      headers,
       body: JSON.stringify(payload),
     });
   } catch {
