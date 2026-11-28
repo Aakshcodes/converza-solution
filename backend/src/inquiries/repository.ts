@@ -14,10 +14,20 @@ export interface StoredInquiry extends ValidatedInquiryInput {
   updatedAt: string;
 }
 
+export interface AdminInquiryUpdate {
+  status?: InquiryStatus;
+  serviceName?: string;
+  companyName?: string;
+  workEmail?: string;
+  contactNumber?: string;
+  message?: string;
+}
+
 export interface InquiryRepository {
   create(input: ValidatedInquiryInput): Promise<StoredInquiry>;
   list(options?: { limit?: number; status?: InquiryStatus }): Promise<StoredInquiry[]>;
   updateStatus(id: string, status: InquiryStatus): Promise<StoredInquiry | null>;
+  updateByAdmin(id: string, update: AdminInquiryUpdate): Promise<StoredInquiry | null>;
   deleteById(id: string): Promise<boolean>;
   updateEmailDelivery(
     id: string,
@@ -137,6 +147,50 @@ export function createPostgresInquiryRepository(): InquiryRepository {
         RETURNING *
         `,
         [id, status],
+      );
+      if (result.rows.length === 0) return null;
+      return mapRow(result.rows[0]);
+    },
+
+    async updateByAdmin(id, update) {
+      const pool = getPool();
+      const sets: string[] = [];
+      const params: unknown[] = [id];
+
+      if (update.status) {
+        params.push(update.status);
+        sets.push(`status = $${params.length}`);
+      }
+      if (typeof update.serviceName === 'string') {
+        params.push(update.serviceName.trim());
+        sets.push(`service_name = $${params.length}`);
+      }
+      if (typeof update.companyName === 'string') {
+        params.push(update.companyName.trim());
+        sets.push(`company_name = $${params.length}`);
+      }
+      if (typeof update.workEmail === 'string') {
+        params.push(update.workEmail.trim().toLowerCase());
+        sets.push(`work_email = $${params.length}`);
+      }
+      if (typeof update.contactNumber === 'string') {
+        params.push(update.contactNumber.trim());
+        sets.push(`contact_number = $${params.length}`);
+      }
+      if (typeof update.message === 'string') {
+        params.push(update.message.trim());
+        sets.push(`message = $${params.length}`);
+      }
+
+      if (sets.length === 0) {
+        const current = await pool.query<InquiryRow>(`SELECT * FROM inquiries WHERE id = $1 LIMIT 1`, [id]);
+        return current.rows[0] ? mapRow(current.rows[0]) : null;
+      }
+
+      sets.push(`updated_at = NOW()`);
+      const result = await pool.query<InquiryRow>(
+        `UPDATE inquiries SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+        params,
       );
       if (result.rows.length === 0) return null;
       return mapRow(result.rows[0]);

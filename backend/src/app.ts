@@ -8,6 +8,7 @@ import {
   type ActivityRepository,
   type RecordActivityInput,
 } from './activity/repository.js';
+import type { DbExplorerRepository } from './admin/dbExplorer.js';
 import { hashPassword, verifyPassword } from './auth/password.js';
 import {
   PERMISSION_KEYS,
@@ -34,6 +35,7 @@ export interface AppDependencies {
   repository: InquiryRepository;
   userRepository: UserRepository;
   activityRepository?: ActivityRepository;
+  dbExplorer?: DbExplorerRepository;
   checkHealth: () => Promise<boolean>;
   notifyInquiry?: InquiryNotifier;
   corsOrigins: string[];
@@ -84,6 +86,20 @@ function createNoopActivityRepository(): ActivityRepository {
         topPaths: [],
         categoryBreakdown: [],
       };
+    },
+    async getAnalytics() {
+      return {
+        dailySeries: [],
+        hourlySeries24h: [],
+        inquiriesByStatus: [],
+        inquiriesByService: [],
+        emailHealth: [],
+        topPaths: [],
+        categoryBreakdown: [],
+      };
+    },
+    async pruneOlderThan() {
+      return 0;
     },
   };
 }
@@ -755,6 +771,57 @@ export function createApp(deps: AppDependencies) {
     }
   });
 
+  app.get('/api/admin/analytics', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps);
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      const rawDays = Number(c.req.query('days') ?? '14');
+      const days = Number.isFinite(rawDays) ? rawDays : 14;
+      const analytics = await activityRepo.getAnalytics(days);
+      return c.json({ analytics }, 200);
+    } catch (error) {
+      console.error(
+        'Failed to load admin analytics:',
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+      return c.json({ message: 'Unable to load analytics charts right now.' }, 500);
+    }
+  });
+
+  app.delete('/api/admin/activity/prune', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      const rawDays = Number(c.req.query('days') ?? '30');
+      const days = Number.isFinite(rawDays) ? Math.max(Math.trunc(rawDays), 0) : 30;
+      const deletedCount = await activityRepo.pruneOlderThan(days);
+
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'activity_pruned',
+        category: 'admin',
+        path: '/admin',
+        summary: `Pruned ${deletedCount} activity logs older than ${days} days`,
+        metadata: { days, deletedCount },
+        ...extractClientMeta(c),
+      });
+
+      return c.json({ ok: true, deletedCount }, 200);
+    } catch (error) {
+      console.error(
+        'Failed to prune activity logs:',
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+      return c.json({ message: 'Unable to prune activity logs right now.' }, 500);
+    }
+  });
+
   app.get('/api/admin/activity', async (c) => {
     try {
       const adminCheck = await requireAdminSession(c, deps, 'canViewActivityLogs');
@@ -805,6 +872,219 @@ export function createApp(deps: AppDependencies) {
         error instanceof Error ? error.message : 'Unknown error',
       );
       return c.json({ message: 'Unable to load users right now.' }, 500);
+    }
+  });
+
+  app.post('/api/admin/users', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+
+      let body: unknown;
+      try {
+        body = await c.req.json();
+      } catch {
+        return c.json({ message: 'Invalid JSON request body.' }, 400);
+      }
+
+      const validated = validateSignupPayload(body);
+      if (!validated.ok) {
+        return c.json(
+          {
+            message: 'Please review the highlighted user fields.',
+            fieldErrors: validated.fieldErrors,
+          },
+          400,
+        );
+      }
+
+      const existing = await deps.userRepository.findByEmail(validated.data.workEmail);
+      if (existing) {
+        return c.json({ message: 'A user with this email already exists.' }, 409);
+      }
+
+      const rec = body as Record<string, unknown>;
+      const role: UserRole = rec.role === 'admin' ? 'admin' : 'user';
+      const status: UserStatus = rec.status === 'suspended' ? 'suspended' : 'active';
+
+      const created = await deps.userRepository.create({
+        fullName: validated.data.fullName,
+        workEmail: validated.data.workEmail,
+        companyName: validated.data.companyName,
+        phoneNumber: validated.data.phoneNumber,
+        jobTitle: validated.data.jobTitle,
+        passwordHash: hashPassword(validated.data.password),
+        role,
+        status,
+      });
+
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'user_created_by_admin',
+        category: 'admin',
+        path: '/admin',
+        summary: `Created user ${created.workEmail} (${created.role})`,
+        metadata: { targetUserId: created.id, targetEmail: created.workEmail, role },
+        ...extractClientMeta(c),
+      });
+
+      return c.json({ user: created }, 201);
+    } catch (error) {
+      console.error(
+        'Failed to create user from admin:',
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+      return c.json({ message: 'Unable to create user right now.' }, 500);
+    }
+  });
+
+  app.patch('/api/admin/users/:id/profile', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+
+      let body: Record<string, unknown>;
+      try {
+        body = (await c.req.json()) as Record<string, unknown>;
+      } catch {
+        return c.json({ message: 'Invalid JSON request body.' }, 400);
+      }
+
+      const targetId = c.req.param('id');
+      const existing = await deps.userRepository.findById(targetId);
+      if (!existing) {
+        return c.json({ message: 'User not found.' }, 404);
+      }
+
+      const nextEmail =
+        typeof body.workEmail === 'string' && body.workEmail.trim()
+          ? body.workEmail.trim().toLowerCase()
+          : undefined;
+      if (nextEmail && nextEmail !== existing.workEmail.toLowerCase()) {
+        const collision = await deps.userRepository.findByEmail(nextEmail);
+        if (collision && collision.id !== targetId) {
+          return c.json({ message: 'Another account already uses this work email.' }, 409);
+        }
+      }
+
+      let passwordHash: string | undefined;
+      if (typeof body.newPassword === 'string' && body.newPassword.length > 0) {
+        if (
+          body.newPassword.length < 8 ||
+          !/[A-Za-z]/.test(body.newPassword) ||
+          !/\d/.test(body.newPassword)
+        ) {
+          return c.json(
+            { message: 'New password must be 8+ characters with at least one letter and one number.' },
+            400,
+          );
+        }
+        passwordHash = hashPassword(body.newPassword);
+      }
+
+      const updated = await deps.userRepository.updateProfileByAdmin(targetId, {
+        fullName: typeof body.fullName === 'string' ? body.fullName : undefined,
+        workEmail: nextEmail,
+        companyName: typeof body.companyName === 'string' ? body.companyName : undefined,
+        phoneNumber: typeof body.phoneNumber === 'string' ? body.phoneNumber : undefined,
+        jobTitle: typeof body.jobTitle === 'string' ? body.jobTitle : undefined,
+        passwordHash,
+      });
+      if (!updated) {
+        return c.json({ message: 'User not found.' }, 404);
+      }
+
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'user_profile_updated',
+        category: 'admin',
+        path: '/admin',
+        summary: `Updated profile details for ${updated.workEmail}${passwordHash ? ' (password reset)' : ''}`,
+        metadata: { targetUserId: updated.id, passwordReset: Boolean(passwordHash) },
+        ...extractClientMeta(c),
+      });
+
+      return c.json({ user: updated }, 200);
+    } catch (error) {
+      console.error(
+        'Failed to update user profile:',
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+      return c.json({ message: 'Unable to update user profile right now.' }, 500);
+    }
+  });
+
+  app.post('/api/admin/users/bulk', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+
+      let body: { userIds?: unknown; action?: unknown };
+      try {
+        body = (await c.req.json()) as { userIds?: unknown; action?: unknown };
+      } catch {
+        return c.json({ message: 'Invalid JSON request body.' }, 400);
+      }
+
+      if (!Array.isArray(body.userIds) || body.userIds.length === 0) {
+        return c.json({ message: 'Select at least one user.' }, 400);
+      }
+
+      const action = typeof body.action === 'string' ? body.action : '';
+      const validActions = ['activate', 'suspend', 'make_admin', 'revoke_admin'] as const;
+      if (!validActions.includes(action as (typeof validActions)[number])) {
+        return c.json({ message: 'Invalid bulk action.' }, 400);
+      }
+
+      const ids = body.userIds.filter(
+        (id): id is string => typeof id === 'string' && id !== adminCheck.user.id,
+      );
+
+      let updatedCount = 0;
+      for (const id of ids) {
+        if (action === 'activate' || action === 'suspend') {
+          const res = await deps.userRepository.updateAccessControl(id, {
+            status: action === 'activate' ? 'active' : 'suspended',
+          });
+          if (res) updatedCount += 1;
+        } else {
+          const res = await deps.userRepository.updateUserRole(
+            id,
+            action === 'make_admin' ? 'admin' : 'user',
+          );
+          if (res) updatedCount += 1;
+        }
+      }
+
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'bulk_user_action',
+        category: 'admin',
+        path: '/admin',
+        summary: `Applied "${action}" to ${updatedCount} user(s)`,
+        metadata: { action, targetCount: updatedCount },
+        ...extractClientMeta(c),
+      });
+
+      return c.json({ ok: true, updatedCount }, 200);
+    } catch (error) {
+      console.error(
+        'Failed to run bulk user action:',
+        error instanceof Error ? error.message : 'Unknown error',
+      );
+      return c.json({ message: 'Unable to complete bulk user action.' }, 500);
     }
   });
 
@@ -1065,27 +1345,35 @@ export function createApp(deps: AppDependencies) {
         return c.json({ message: adminCheck.message }, adminCheck.status);
       }
 
-      let body: { status?: unknown };
+      let body: Record<string, unknown>;
       try {
-        body = (await c.req.json()) as { status?: unknown };
+        body = (await c.req.json()) as Record<string, unknown>;
       } catch {
         return c.json({ message: 'Invalid JSON request body.' }, 400);
       }
 
-      if (
-        typeof body.status !== 'string' ||
-        !INQUIRY_STATUSES.includes(body.status as InquiryStatus)
-      ) {
-        return c.json(
-          { message: `Invalid status. Allowed values: ${INQUIRY_STATUSES.join(', ')}.` },
-          400,
-        );
+      let status: InquiryStatus | undefined;
+      if (body.status !== undefined) {
+        if (
+          typeof body.status !== 'string' ||
+          !INQUIRY_STATUSES.includes(body.status as InquiryStatus)
+        ) {
+          return c.json(
+            { message: `Invalid status. Allowed values: ${INQUIRY_STATUSES.join(', ')}.` },
+            400,
+          );
+        }
+        status = body.status as InquiryStatus;
       }
 
-      const updated = await deps.repository.updateStatus(
-        c.req.param('id'),
-        body.status as InquiryStatus,
-      );
+      const updated = await deps.repository.updateByAdmin(c.req.param('id'), {
+        status,
+        serviceName: typeof body.serviceName === 'string' ? body.serviceName : undefined,
+        companyName: typeof body.companyName === 'string' ? body.companyName : undefined,
+        workEmail: typeof body.workEmail === 'string' ? body.workEmail : undefined,
+        contactNumber: typeof body.contactNumber === 'string' ? body.contactNumber : undefined,
+        message: typeof body.message === 'string' ? body.message : undefined,
+      });
       if (!updated) {
         return c.json({ message: 'Inquiry not found.' }, 404);
       }
@@ -1094,10 +1382,10 @@ export function createApp(deps: AppDependencies) {
         userId: adminCheck.user.id,
         actorEmail: adminCheck.user.workEmail,
         actorName: adminCheck.user.fullName,
-        eventType: 'inquiry_status_changed',
+        eventType: 'inquiry_updated',
         category: 'admin',
         path: '/admin',
-        summary: `Updated inquiry ${updated.id.slice(0, 12)} status to ${updated.status}`,
+        summary: `Updated inquiry ${updated.id.slice(0, 12)} (${updated.status})`,
         metadata: { inquiryId: updated.id, status: updated.status, companyName: updated.companyName },
         ...extractClientMeta(c),
       });
@@ -1105,10 +1393,10 @@ export function createApp(deps: AppDependencies) {
       return c.json({ inquiry: updated }, 200);
     } catch (error) {
       console.error(
-        'Failed to update inquiry status from admin:',
+        'Failed to update inquiry from admin:',
         error instanceof Error ? error.message : 'Unknown error',
       );
-      return c.json({ message: 'Unable to update inquiry status right now.' }, 500);
+      return c.json({ message: 'Unable to update inquiry right now.' }, 500);
     }
   });
 
@@ -1144,6 +1432,193 @@ export function createApp(deps: AppDependencies) {
         error instanceof Error ? error.message : 'Unknown error',
       );
       return c.json({ message: 'Unable to delete inquiry right now.' }, 500);
+    }
+  });
+
+  /* Database Studio Endpoints — Direct PostgreSQL Explorer & SQL Workbench for DB-verified Admins */
+  app.get('/api/admin/db/tables', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      if (!deps.dbExplorer) {
+        return c.json({ message: 'Database Studio is not available in this runtime.' }, 503);
+      }
+      const tables = await deps.dbExplorer.listTables();
+      return c.json({ tables }, 200);
+    } catch (error) {
+      return c.json(
+        { message: error instanceof Error ? error.message : 'Unable to list database tables.' },
+        500,
+      );
+    }
+  });
+
+  app.get('/api/admin/db/tables/:table/rows', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      if (!deps.dbExplorer) {
+        return c.json({ message: 'Database Studio is not available in this runtime.' }, 503);
+      }
+      const table = c.req.param('table');
+      const limit = Number(c.req.query('limit') ?? '50');
+      const offset = Number(c.req.query('offset') ?? '0');
+      const search = c.req.query('search') ?? '';
+      const result = await deps.dbExplorer.getTableRows(table, {
+        limit: Number.isFinite(limit) ? limit : 50,
+        offset: Number.isFinite(offset) ? offset : 0,
+        search,
+      });
+      return c.json(result, 200);
+    } catch (error) {
+      return c.json(
+        { message: error instanceof Error ? error.message : 'Unable to load table rows.' },
+        400,
+      );
+    }
+  });
+
+  app.post('/api/admin/db/tables/:table/rows', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      if (!deps.dbExplorer) {
+        return c.json({ message: 'Database Studio is not available in this runtime.' }, 503);
+      }
+      const body = (await c.req.json()) as { values?: Record<string, unknown> };
+      const table = c.req.param('table');
+      const inserted = await deps.dbExplorer.insertRow(table, body.values ?? {});
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'db_row_inserted',
+        category: 'admin',
+        path: '/admin',
+        summary: `Inserted row into table "${table}" via Database Studio`,
+        metadata: { table },
+        ...extractClientMeta(c),
+      });
+      return c.json({ row: inserted }, 201);
+    } catch (error) {
+      return c.json(
+        { message: error instanceof Error ? error.message : 'Unable to insert row.' },
+        400,
+      );
+    }
+  });
+
+  app.patch('/api/admin/db/tables/:table/rows/:id', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      if (!deps.dbExplorer) {
+        return c.json({ message: 'Database Studio is not available in this runtime.' }, 503);
+      }
+      const table = c.req.param('table');
+      const pkValue = c.req.param('id');
+      const body = (await c.req.json()) as { updates?: Record<string, unknown> };
+      const updated = await deps.dbExplorer.updateRow(table, pkValue, body.updates ?? {});
+      if (!updated) {
+        return c.json({ message: 'Row not found.' }, 404);
+      }
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'db_row_updated',
+        category: 'admin',
+        path: '/admin',
+        summary: `Updated row "${pkValue}" in table "${table}" via Database Studio`,
+        metadata: { table, pkValue },
+        ...extractClientMeta(c),
+      });
+      return c.json({ row: updated }, 200);
+    } catch (error) {
+      return c.json(
+        { message: error instanceof Error ? error.message : 'Unable to update row.' },
+        400,
+      );
+    }
+  });
+
+  app.delete('/api/admin/db/tables/:table/rows/:id', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      if (!deps.dbExplorer) {
+        return c.json({ message: 'Database Studio is not available in this runtime.' }, 503);
+      }
+      const table = c.req.param('table');
+      const pkValue = c.req.param('id');
+      if (table === 'users' && pkValue === adminCheck.user.id) {
+        return c.json({ message: 'Cannot delete your own active admin user row.' }, 400);
+      }
+      const deleted = await deps.dbExplorer.deleteRow(table, pkValue);
+      if (!deleted) {
+        return c.json({ message: 'Row not found.' }, 404);
+      }
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'db_row_deleted',
+        category: 'admin',
+        path: '/admin',
+        summary: `Deleted row "${pkValue}" from table "${table}" via Database Studio`,
+        metadata: { table, pkValue },
+        ...extractClientMeta(c),
+      });
+      return c.json({ ok: true, id: pkValue }, 200);
+    } catch (error) {
+      return c.json(
+        { message: error instanceof Error ? error.message : 'Unable to delete row.' },
+        400,
+      );
+    }
+  });
+
+  app.post('/api/admin/db/query', async (c) => {
+    try {
+      const adminCheck = await requireAdminSession(c, deps, 'canManageUsers');
+      if (!adminCheck.ok) {
+        return c.json({ message: adminCheck.message }, adminCheck.status);
+      }
+      if (!deps.dbExplorer) {
+        return c.json({ message: 'Database Studio is not available in this runtime.' }, 503);
+      }
+      const body = (await c.req.json()) as { sql?: unknown };
+      if (typeof body.sql !== 'string') {
+        return c.json({ message: 'SQL string is required.' }, 400);
+      }
+      const result = await deps.dbExplorer.executeSql(body.sql);
+      await logActivitySafe({
+        userId: adminCheck.user.id,
+        actorEmail: adminCheck.user.workEmail,
+        actorName: adminCheck.user.fullName,
+        eventType: 'db_sql_executed',
+        category: 'admin',
+        path: '/admin',
+        summary: `Executed ${result.command} SQL query (${result.rowCount} rows, ${result.durationMs}ms)`,
+        metadata: { command: result.command, rowCount: result.rowCount },
+        ...extractClientMeta(c),
+      });
+      return c.json({ result }, 200);
+    } catch (error) {
+      return c.json(
+        { message: error instanceof Error ? error.message : 'SQL execution failed.' },
+        400,
+      );
     }
   });
 

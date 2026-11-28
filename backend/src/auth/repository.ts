@@ -107,15 +107,31 @@ export interface AccessControlUpdate {
   adminNotes?: string;
 }
 
+export interface AdminProfileUpdate {
+  fullName?: string;
+  workEmail?: string;
+  companyName?: string;
+  phoneNumber?: string;
+  jobTitle?: string;
+  passwordHash?: string;
+}
+
 export interface UserRepository {
   findByEmail(workEmail: string): Promise<StoredUserRecord | null>;
   findById(id: string): Promise<PublicUser | null>;
-  create(input: Omit<ValidatedSignupInput, 'password'> & { passwordHash: string }): Promise<PublicUser>;
+  create(
+    input: Omit<ValidatedSignupInput, 'password'> & {
+      passwordHash: string;
+      role?: UserRole;
+      status?: UserStatus;
+    },
+  ): Promise<PublicUser>;
   touchLastLogin(id: string, meta?: VisitMetadataInput): Promise<void>;
   touchLastVisit(id: string, meta?: VisitMetadataInput): Promise<void>;
   listAllUsers(): Promise<AdminUserSummary[]>;
   updateUserRole(id: string, role: UserRole): Promise<PublicUser | null>;
   updateAccessControl(id: string, update: AccessControlUpdate): Promise<PublicUser | null>;
+  updateProfileByAdmin(id: string, update: AdminProfileUpdate): Promise<PublicUser | null>;
   deleteUser(id: string): Promise<boolean>;
   listInquiriesForEmail(workEmail: string): Promise<
     Array<{
@@ -222,6 +238,8 @@ export function createPostgresUserRepository(): UserRepository {
     async create(input) {
       const pool = getPool();
       const id = `usr_${crypto.randomUUID()}`;
+      const role: UserRole = input.role === 'admin' ? 'admin' : 'user';
+      const status: UserStatus = input.status === 'suspended' ? 'suspended' : 'active';
       const result = await pool.query<UserRow>(
         `
         INSERT INTO users (
@@ -239,7 +257,7 @@ export function createPostgresUserRepository(): UserRepository {
           last_visit_at,
           visit_count
         )
-        VALUES ($1, $2, $3, $4, $5, $6, 'user', 'active', $7::jsonb, $8, NOW(), NOW(), 1)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, NOW(), NOW(), 1)
         RETURNING *
         `,
         [
@@ -249,7 +267,9 @@ export function createPostgresUserRepository(): UserRepository {
           input.companyName,
           input.phoneNumber,
           input.jobTitle,
-          JSON.stringify(defaultPermissionsForRole('user')),
+          role,
+          status,
+          JSON.stringify(defaultPermissionsForRole(role)),
           input.passwordHash,
         ],
       );
@@ -377,6 +397,49 @@ export function createPostgresUserRepository(): UserRepository {
         RETURNING *
         `,
         [id, nextStatus, JSON.stringify(nextPermissions), nextNotes],
+      );
+      const row = result.rows[0];
+      return row ? mapPublicUser(row) : null;
+    },
+
+    async updateProfileByAdmin(id, update) {
+      const pool = getPool();
+      const sets: string[] = [];
+      const params: unknown[] = [id];
+
+      if (typeof update.fullName === 'string') {
+        params.push(update.fullName.trim());
+        sets.push(`full_name = $${params.length}`);
+      }
+      if (typeof update.workEmail === 'string') {
+        params.push(update.workEmail.trim().toLowerCase());
+        sets.push(`work_email = $${params.length}`);
+      }
+      if (typeof update.companyName === 'string') {
+        params.push(update.companyName.trim());
+        sets.push(`company_name = $${params.length}`);
+      }
+      if (typeof update.phoneNumber === 'string') {
+        params.push(update.phoneNumber.trim());
+        sets.push(`phone_number = $${params.length}`);
+      }
+      if (typeof update.jobTitle === 'string') {
+        params.push(update.jobTitle.trim());
+        sets.push(`job_title = $${params.length}`);
+      }
+      if (typeof update.passwordHash === 'string') {
+        params.push(update.passwordHash);
+        sets.push(`password_hash = $${params.length}`);
+      }
+
+      if (sets.length === 0) {
+        return this.findById(id);
+      }
+
+      sets.push(`updated_at = NOW()`);
+      const result = await pool.query<UserRow>(
+        `UPDATE users SET ${sets.join(', ')} WHERE id = $1 RETURNING *`,
+        params,
       );
       const row = result.rows[0];
       return row ? mapPublicUser(row) : null;

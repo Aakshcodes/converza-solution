@@ -66,10 +66,29 @@ export interface MonitoringOverview {
   categoryBreakdown: Array<{ category: string; count: number }>;
 }
 
+export interface AdminAnalyticsData {
+  dailySeries: Array<{
+    date: string;
+    events: number;
+    pageViews: number;
+    inquiries: number;
+    signups: number;
+    failedLogins: number;
+  }>;
+  hourlySeries24h: Array<{ hour: string; events: number }>;
+  inquiriesByStatus: Array<{ status: string; count: number }>;
+  inquiriesByService: Array<{ serviceName: string; count: number }>;
+  emailHealth: Array<{ status: string; count: number }>;
+  topPaths: Array<{ path: string; hits: number }>;
+  categoryBreakdown: Array<{ category: string; count: number }>;
+}
+
 export interface ActivityRepository {
   record(input: RecordActivityInput): Promise<ActivityLogEntry>;
   list(options?: ActivityListOptions): Promise<ActivityLogEntry[]>;
   getOverview(): Promise<MonitoringOverview>;
+  getAnalytics(days?: number): Promise<AdminAnalyticsData>;
+  pruneOlderThan(days: number): Promise<number>;
 }
 
 interface ActivityRow {
@@ -282,6 +301,162 @@ export function createPostgresActivityRepository(): ActivityRepository {
           count: Number(r.count),
         })),
       };
+    },
+
+    async getAnalytics(days = 14) {
+      const pool = getPool();
+      const clampedDays = Math.min(Math.max(Math.trunc(days), 7), 60);
+
+      const [
+        dailyActRes,
+        dailyInqRes,
+        dailySignupRes,
+        hourlyRes,
+        inqStatusRes,
+        inqServiceRes,
+        emailRes,
+        topPathsRes,
+        catRes,
+      ] = await Promise.all([
+        pool.query<{
+          day: string;
+          events: string;
+          page_views: string;
+          failed_logins: string;
+        }>(
+          `
+          WITH days AS (
+            SELECT generate_series(
+              DATE_TRUNC('day', NOW() - ($1::int - 1) * INTERVAL '1 day'),
+              DATE_TRUNC('day', NOW()),
+              INTERVAL '1 day'
+            ) AS d
+          )
+          SELECT
+            TO_CHAR(days.d, 'YYYY-MM-DD') AS day,
+            COUNT(l.id)::text AS events,
+            COUNT(l.id) FILTER (WHERE l.event_type = 'page_view')::text AS page_views,
+            COUNT(l.id) FILTER (WHERE l.event_type IN ('login_failed', 'login_blocked'))::text AS failed_logins
+          FROM days
+          LEFT JOIN user_activity_logs l
+            ON DATE_TRUNC('day', l.created_at) = days.d
+          GROUP BY days.d
+          ORDER BY days.d ASC
+          `,
+          [clampedDays],
+        ),
+        pool.query<{ day: string; count: string }>(
+          `
+          SELECT TO_CHAR(DATE_TRUNC('day', created_at), 'YYYY-MM-DD') AS day, COUNT(*)::text AS count
+          FROM inquiries
+          WHERE created_at >= DATE_TRUNC('day', NOW() - ($1::int - 1) * INTERVAL '1 day')
+          GROUP BY 1
+          `,
+          [clampedDays],
+        ),
+        pool.query<{ day: string; count: string }>(
+          `
+          SELECT TO_CHAR(DATE_TRUNC('day', created_at), 'YYYY-MM-DD') AS day, COUNT(*)::text AS count
+          FROM users
+          WHERE created_at >= DATE_TRUNC('day', NOW() - ($1::int - 1) * INTERVAL '1 day')
+          GROUP BY 1
+          `,
+          [clampedDays],
+        ),
+        pool.query<{ hr: string; count: string }>(`
+          WITH hrs AS (
+            SELECT generate_series(
+              DATE_TRUNC('hour', NOW() - INTERVAL '23 hours'),
+              DATE_TRUNC('hour', NOW()),
+              INTERVAL '1 hour'
+            ) AS h
+          )
+          SELECT
+            TO_CHAR(hrs.h, 'HH24:00') AS hr,
+            COUNT(l.id)::text AS count
+          FROM hrs
+          LEFT JOIN user_activity_logs l
+            ON DATE_TRUNC('hour', l.created_at) = hrs.h
+          GROUP BY hrs.h
+          ORDER BY hrs.h ASC
+        `),
+        pool.query<{ status: string; count: string }>(
+          `SELECT status, COUNT(*)::text AS count FROM inquiries GROUP BY status ORDER BY COUNT(*) DESC`,
+        ),
+        pool.query<{ service_name: string; count: string }>(
+          `SELECT service_name, COUNT(*)::text AS count FROM inquiries GROUP BY service_name ORDER BY COUNT(*) DESC LIMIT 8`,
+        ),
+        pool.query<{ email_status: string; count: string }>(
+          `SELECT COALESCE(email_status, 'pending') AS email_status, COUNT(*)::text AS count FROM inquiries GROUP BY 1 ORDER BY COUNT(*) DESC`,
+        ),
+        pool.query<{ path: string; hits: string }>(`
+          SELECT path, COUNT(*)::text AS hits
+          FROM user_activity_logs
+          WHERE created_at >= NOW() - INTERVAL '7 days' AND event_type = 'page_view'
+          GROUP BY path
+          ORDER BY COUNT(*) DESC
+          LIMIT 8
+        `),
+        pool.query<{ category: string; count: string }>(`
+          SELECT category, COUNT(*)::text AS count
+          FROM user_activity_logs
+          WHERE created_at >= NOW() - INTERVAL '7 days'
+          GROUP BY category
+          ORDER BY COUNT(*) DESC
+        `),
+      ]);
+
+      const inqByDay = new Map(dailyInqRes.rows.map((r) => [r.day, Number(r.count)]));
+      const signupByDay = new Map(dailySignupRes.rows.map((r) => [r.day, Number(r.count)]));
+
+      return {
+        dailySeries: dailyActRes.rows.map((r) => ({
+          date: r.day,
+          events: Number(r.events),
+          pageViews: Number(r.page_views),
+          inquiries: inqByDay.get(r.day) ?? 0,
+          signups: signupByDay.get(r.day) ?? 0,
+          failedLogins: Number(r.failed_logins),
+        })),
+        hourlySeries24h: hourlyRes.rows.map((r) => ({
+          hour: r.hr,
+          events: Number(r.count),
+        })),
+        inquiriesByStatus: inqStatusRes.rows.map((r) => ({
+          status: r.status,
+          count: Number(r.count),
+        })),
+        inquiriesByService: inqServiceRes.rows.map((r) => ({
+          serviceName: r.service_name,
+          count: Number(r.count),
+        })),
+        emailHealth: emailRes.rows.map((r) => ({
+          status: r.email_status,
+          count: Number(r.count),
+        })),
+        topPaths: topPathsRes.rows.map((r) => ({
+          path: r.path,
+          hits: Number(r.hits),
+        })),
+        categoryBreakdown: catRes.rows.map((r) => ({
+          category: r.category,
+          count: Number(r.count),
+        })),
+      };
+    },
+
+    async pruneOlderThan(days) {
+      const pool = getPool();
+      const safeDays = Math.max(Math.trunc(days), 0);
+      if (safeDays === 0) {
+        const res = await pool.query(`DELETE FROM user_activity_logs`);
+        return res.rowCount ?? 0;
+      }
+      const res = await pool.query(
+        `DELETE FROM user_activity_logs WHERE created_at < NOW() - ($1::int * INTERVAL '1 day')`,
+        [safeDays],
+      );
+      return res.rowCount ?? 0;
     },
   };
 }

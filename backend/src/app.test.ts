@@ -4,10 +4,12 @@ import type {
   ActivityRepository,
   MonitoringOverview,
 } from './activity/repository.js';
+import type { DbExplorerRepository } from './admin/dbExplorer.js';
 import { createApp } from './app.js';
 import {
   defaultPermissionsForRole,
   type AccessControlUpdate,
+  type AdminProfileUpdate,
   type AdminUserSummary,
   type PublicUser,
   type StoredUserRecord,
@@ -54,6 +56,18 @@ function createMemoryStores() {
       const found = inquiryRows.find((item) => item.id === id);
       if (!found) return null;
       found.status = status;
+      found.updatedAt = new Date().toISOString();
+      return found;
+    },
+    async updateByAdmin(id, update) {
+      const found = inquiryRows.find((item) => item.id === id);
+      if (!found) return null;
+      if (update.status) found.status = update.status;
+      if (typeof update.serviceName === 'string') found.serviceName = update.serviceName.trim();
+      if (typeof update.companyName === 'string') found.companyName = update.companyName.trim();
+      if (typeof update.workEmail === 'string') found.workEmail = update.workEmail.trim().toLowerCase();
+      if (typeof update.contactNumber === 'string') found.contactNumber = update.contactNumber.trim();
+      if (typeof update.message === 'string') found.message = update.message.trim();
       found.updatedAt = new Date().toISOString();
       return found;
     },
@@ -175,6 +189,19 @@ function createMemoryStores() {
       void _ignored;
       return pub;
     },
+    async updateProfileByAdmin(id: string, update: AdminProfileUpdate): Promise<PublicUser | null> {
+      const found = userRows.find((u) => u.id === id);
+      if (!found) return null;
+      if (typeof update.fullName === 'string') found.fullName = update.fullName.trim();
+      if (typeof update.workEmail === 'string') found.workEmail = update.workEmail.trim().toLowerCase();
+      if (typeof update.companyName === 'string') found.companyName = update.companyName.trim();
+      if (typeof update.phoneNumber === 'string') found.phoneNumber = update.phoneNumber.trim();
+      if (typeof update.jobTitle === 'string') found.jobTitle = update.jobTitle.trim();
+      if (typeof update.passwordHash === 'string') found.passwordHash = update.passwordHash;
+      const { passwordHash: _ignored, ...pub } = found;
+      void _ignored;
+      return pub;
+    },
     async deleteUser(id: string): Promise<boolean> {
       const idx = userRows.findIndex((u) => u.id === id);
       if (idx === -1) return false;
@@ -253,17 +280,89 @@ function createMemoryStores() {
         categoryBreakdown: [],
       };
     },
+    async getAnalytics() {
+      return {
+        dailySeries: [],
+        hourlySeries24h: [],
+        inquiriesByStatus: [],
+        inquiriesByService: [],
+        emailHealth: [],
+        topPaths: [],
+        categoryBreakdown: [],
+      };
+    },
+    async pruneOlderThan() {
+      return 0;
+    },
   };
 
-  return { repository, userRepository, activityRepository };
+  const dbExplorer: DbExplorerRepository = {
+    async listTables() {
+      return [
+        {
+          name: 'users',
+          rowCount: userRows.length,
+          columns: [
+            { name: 'id', dataType: 'text', isNullable: false, isPrimaryKey: true, defaultValue: null },
+            { name: 'full_name', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: null },
+            { name: 'work_email', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: null },
+            { name: 'role', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: "'user'" },
+          ],
+        },
+        {
+          name: 'inquiries',
+          rowCount: inquiryRows.length,
+          columns: [
+            { name: 'id', dataType: 'text', isNullable: false, isPrimaryKey: true, defaultValue: null },
+            { name: 'company_name', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: null },
+          ],
+        },
+      ];
+    },
+    async getTableRows(tableName) {
+      return {
+        table: tableName,
+        primaryKey: 'id',
+        columns: [
+          { name: 'id', dataType: 'text', isNullable: false, isPrimaryKey: true, defaultValue: null },
+          { name: 'full_name', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: null },
+        ],
+        rows: userRows.map((u) => ({ id: u.id, full_name: u.fullName })),
+        total: userRows.length,
+        limit: 50,
+        offset: 0,
+      };
+    },
+    async insertRow(_table, values) {
+      return { id: 'row_new', ...values };
+    },
+    async updateRow(_table, pkValue, updates) {
+      return { id: pkValue, ...updates };
+    },
+    async deleteRow() {
+      return true;
+    },
+    async executeSql(sql) {
+      return {
+        command: sql.trim().split(/\s+/)[0]?.toUpperCase() ?? 'SELECT',
+        rowCount: userRows.length,
+        fields: ['id', 'work_email', 'role'],
+        rows: userRows.map((u) => ({ id: u.id, work_email: u.workEmail, role: u.role })),
+        durationMs: 1.4,
+      };
+    },
+  };
+
+  return { repository, userRepository, activityRepository, dbExplorer };
 }
 
 function makeTestApp(options?: { maxRequests?: number; notifyInquiry?: InquiryNotifier }) {
-  const { repository, userRepository, activityRepository } = createMemoryStores();
+  const { repository, userRepository, activityRepository, dbExplorer } = createMemoryStores();
   const app = createApp({
     repository,
     userRepository,
     activityRepository,
+    dbExplorer,
     checkHealth: async () => true,
     notifyInquiry: options?.notifyInquiry,
     corsOrigins: ['http://localhost:5173'],
@@ -818,5 +917,94 @@ describe('Converza Part B inquiry, email routing & auth API', () => {
       headers: { Authorization: `Bearer ${adminData.token}` },
     });
     expect(deleteRes.status).toBe(200);
+  });
+
+  it('supports analytics, admin user creation/profile edit/bulk actions, and Database Studio API', async () => {
+    const { app, userRepository } = makeTestApp();
+
+    const adminSignup = await app.request('/api/auth/signup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fullName: 'Studio Admin',
+        workEmail: 'studio@converza.io',
+        companyName: 'Converza',
+        phoneNumber: '+91 98000 11111',
+        password: 'Password123',
+      }),
+    });
+    const adminData = (await adminSignup.json()) as { user: PublicUser; token: string };
+    await userRepository.updateUserRole(adminData.user.id, 'admin');
+
+    // Create user via admin endpoint
+    const createRes = await app.request('/api/admin/users', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminData.token}`,
+      },
+      body: JSON.stringify({
+        fullName: 'Neha Ops',
+        workEmail: 'neha@client.io',
+        companyName: 'Client Co',
+        phoneNumber: '+91 98222 33333',
+        jobTitle: 'Lead',
+        password: 'Password123',
+        role: 'user',
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const createdBody = (await createRes.json()) as { user: PublicUser };
+
+    // Update user profile via admin endpoint
+    const patchProfile = await app.request(`/api/admin/users/${createdBody.user.id}/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminData.token}`,
+      },
+      body: JSON.stringify({ fullName: 'Neha Sharma', jobTitle: 'VP Ops' }),
+    });
+    expect(patchProfile.status).toBe(200);
+    const patchedBody = (await patchProfile.json()) as { user: PublicUser };
+    expect(patchedBody.user.fullName).toBe('Neha Sharma');
+
+    // Bulk action
+    const bulkRes = await app.request('/api/admin/users/bulk', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminData.token}`,
+      },
+      body: JSON.stringify({ userIds: [createdBody.user.id], action: 'suspend' }),
+    });
+    expect(bulkRes.status).toBe(200);
+
+    // Analytics endpoint
+    const analyticsRes = await app.request('/api/admin/analytics?days=14', {
+      headers: { Authorization: `Bearer ${adminData.token}` },
+    });
+    expect(analyticsRes.status).toBe(200);
+
+    // Database Studio endpoints
+    const tablesRes = await app.request('/api/admin/db/tables', {
+      headers: { Authorization: `Bearer ${adminData.token}` },
+    });
+    expect(tablesRes.status).toBe(200);
+
+    const rowsRes = await app.request('/api/admin/db/tables/users/rows', {
+      headers: { Authorization: `Bearer ${adminData.token}` },
+    });
+    expect(rowsRes.status).toBe(200);
+
+    const sqlRes = await app.request('/api/admin/db/query', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminData.token}`,
+      },
+      body: JSON.stringify({ sql: 'SELECT id, work_email, role FROM users;' }),
+    });
+    expect(sqlRes.status).toBe(200);
   });
 });
