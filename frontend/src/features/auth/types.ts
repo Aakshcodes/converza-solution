@@ -80,6 +80,55 @@ export interface UserInspectorData {
   activities: AdminActivityEntry[];
 }
 
+export interface AdminAnalyticsData {
+  dailySeries: Array<{
+    date: string;
+    events: number;
+    pageViews: number;
+    inquiries: number;
+    signups: number;
+    failedLogins: number;
+  }>;
+  hourlySeries24h: Array<{ hour: string; events: number }>;
+  inquiriesByStatus: Array<{ status: string; count: number }>;
+  inquiriesByService: Array<{ serviceName: string; count: number }>;
+  emailHealth: Array<{ status: string; count: number }>;
+  topPaths: Array<{ path: string; hits: number }>;
+  categoryBreakdown: Array<{ category: string; count: number }>;
+}
+
+export interface DbColumnMeta {
+  name: string;
+  dataType: string;
+  isNullable: boolean;
+  isPrimaryKey: boolean;
+  defaultValue: string | null;
+}
+
+export interface DbTableMeta {
+  name: string;
+  rowCount: number;
+  columns: DbColumnMeta[];
+}
+
+export interface DbTableRowsResult {
+  table: string;
+  primaryKey: string;
+  columns: DbColumnMeta[];
+  rows: Array<Record<string, unknown>>;
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface DbQueryResult {
+  command: string;
+  rowCount: number;
+  fields: string[];
+  rows: Array<Record<string, unknown>>;
+  durationMs: number;
+}
+
 export type AdminInquiryStatus = 'received' | 'contacted' | 'qualified' | 'archived';
 export type EmailDeliveryStatus = 'pending' | 'sent' | 'failed' | 'not_configured';
 

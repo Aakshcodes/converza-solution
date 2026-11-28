@@ -6,11 +6,15 @@ import {
 import type {
   ActivityCategory,
   AdminActivityEntry,
+  AdminAnalyticsData,
   AdminInquiryRecord,
   AdminInquiryStatus,
   AdminOverviewStats,
   AdminUserRecord,
   AuthUser,
+  DbQueryResult,
+  DbTableMeta,
+  DbTableRowsResult,
   UserInspectorData,
   UserPermissions,
   UserRole,
@@ -68,6 +72,19 @@ export async function fetchAdminOverview(): Promise<{
   return adminFetchJson('/api/admin/overview', { method: 'GET' });
 }
 
+export async function fetchAdminAnalytics(days = 14): Promise<{
+  analytics: AdminAnalyticsData;
+}> {
+  return adminFetchJson(`/api/admin/analytics?days=${days}`, { method: 'GET' });
+}
+
+export async function pruneAdminActivity(days = 30): Promise<{
+  ok: boolean;
+  deletedCount: number;
+}> {
+  return adminFetchJson(`/api/admin/activity/prune?days=${days}`, { method: 'DELETE' });
+}
+
 export async function fetchAdminUsers(): Promise<{
   users: AdminUserRecord[];
   count: number;
@@ -111,6 +128,49 @@ export async function deleteAdminUser(userId: string): Promise<{ ok: boolean; id
   });
 }
 
+export async function createAdminUser(payload: {
+  fullName: string;
+  workEmail: string;
+  companyName: string;
+  phoneNumber: string;
+  jobTitle?: string;
+  password: string;
+  role?: UserRole;
+  status?: UserStatus;
+}): Promise<{ user: AdminUserRecord }> {
+  return adminFetchJson('/api/admin/users', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateAdminUserProfile(
+  userId: string,
+  payload: {
+    fullName?: string;
+    workEmail?: string;
+    companyName?: string;
+    phoneNumber?: string;
+    jobTitle?: string;
+    newPassword?: string;
+  },
+): Promise<{ user: AdminUserRecord }> {
+  return adminFetchJson(`/api/admin/users/${encodeURIComponent(userId)}/profile`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function bulkAdminUsers(
+  userIds: string[],
+  action: 'activate' | 'suspend' | 'make_admin' | 'revoke_admin',
+): Promise<{ ok: boolean; updatedCount: number }> {
+  return adminFetchJson('/api/admin/users/bulk', {
+    method: 'POST',
+    body: JSON.stringify({ userIds, action }),
+  });
+}
+
 export async function fetchAdminActivity(filters?: {
   category?: ActivityCategory;
   userId?: string;
@@ -144,10 +204,90 @@ export async function updateAdminInquiryStatus(
   });
 }
 
+export async function updateAdminInquiry(
+  inquiryId: string,
+  payload: {
+    status?: AdminInquiryStatus;
+    serviceName?: string;
+    companyName?: string;
+    workEmail?: string;
+    contactNumber?: string;
+    message?: string;
+  },
+): Promise<{ inquiry: AdminInquiryRecord }> {
+  return adminFetchJson(`/api/admin/inquiries/${encodeURIComponent(inquiryId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function deleteAdminInquiry(
   inquiryId: string,
 ): Promise<{ ok: boolean; id: string }> {
   return adminFetchJson(`/api/admin/inquiries/${encodeURIComponent(inquiryId)}`, {
     method: 'DELETE',
+  });
+}
+
+/* Database Studio API */
+export async function fetchDbTables(): Promise<{ tables: DbTableMeta[] }> {
+  return adminFetchJson('/api/admin/db/tables', { method: 'GET' });
+}
+
+export async function fetchDbTableRows(
+  table: string,
+  options?: { limit?: number; offset?: number; search?: string },
+): Promise<DbTableRowsResult> {
+  const params = new URLSearchParams();
+  if (options?.limit !== undefined) params.set('limit', String(options.limit));
+  if (options?.offset !== undefined) params.set('offset', String(options.offset));
+  if (options?.search?.trim()) params.set('search', options.search.trim());
+  const qs = params.toString();
+  return adminFetchJson(
+    `/api/admin/db/tables/${encodeURIComponent(table)}/rows${qs ? `?${qs}` : ''}`,
+    { method: 'GET' },
+  );
+}
+
+export async function insertDbRow(
+  table: string,
+  values: Record<string, unknown>,
+): Promise<{ row: Record<string, unknown> }> {
+  return adminFetchJson(`/api/admin/db/tables/${encodeURIComponent(table)}/rows`, {
+    method: 'POST',
+    body: JSON.stringify({ values }),
+  });
+}
+
+export async function updateDbRow(
+  table: string,
+  pkValue: string,
+  updates: Record<string, unknown>,
+): Promise<{ row: Record<string, unknown> }> {
+  return adminFetchJson(
+    `/api/admin/db/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(pkValue)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ updates }),
+    },
+  );
+}
+
+export async function deleteDbRow(
+  table: string,
+  pkValue: string,
+): Promise<{ ok: boolean; id: string }> {
+  return adminFetchJson(
+    `/api/admin/db/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(pkValue)}`,
+    {
+      method: 'DELETE',
+    },
+  );
+}
+
+export async function executeDbSql(sql: string): Promise<{ result: DbQueryResult }> {
+  return adminFetchJson('/api/admin/db/query', {
+    method: 'POST',
+    body: JSON.stringify({ sql }),
   });
 }
