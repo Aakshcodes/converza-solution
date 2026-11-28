@@ -1,4 +1,4 @@
-import { getStoredAuthToken } from '../auth/authApi';
+import { getApiBaseUrl, getStoredAuthToken } from '../auth/authApi';
 import {
   HELP_ME_CHOOSE_VALUE,
   type InquiryDraft,
@@ -52,7 +52,7 @@ export function createInquiryPayload(
 export async function submitInquiryDraft(
   draft: InquiryDraft,
   sourcePath: string,
-  apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined,
+  apiBaseUrl = getApiBaseUrl() ?? undefined,
 ): Promise<InquirySubmissionResult> {
   const payload = createInquiryPayload(draft, sourcePath);
   const trimmedBase = apiBaseUrl?.trim().replace(/\/+$/, '');

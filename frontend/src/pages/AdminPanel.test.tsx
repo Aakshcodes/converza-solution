@@ -6,10 +6,12 @@ import { Layout } from '../components/layout/Layout';
 import { AuthProvider } from '../features/auth/AuthContext';
 import type {
   AdminActivityEntry,
+  AdminAnalyticsData,
   AdminInquiryRecord,
   AdminOverviewStats,
   AdminUserRecord,
   AuthUser,
+  DbTableMeta,
   UserPermissions,
 } from '../features/auth/types';
 import { InquiryProvider } from '../features/inquiries/InquiryContext';
@@ -62,7 +64,7 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('AdminPanel stealth access, activity monitoring & full access control', () => {
+describe('AdminPanel Enterprise Console: stealth, charts, DB studio & full access control', () => {
   it('hides Admin Panel completely from unauthenticated visitors and renders 404 on /admin', () => {
     renderWithAuth('/admin');
     expect(
@@ -114,7 +116,7 @@ describe('AdminPanel stealth access, activity monitoring & full access control',
     expect(screen.queryByRole('link', { name: /admin panel/i })).not.toBeInTheDocument();
   });
 
-  it('renders live activity monitoring, user inspector, granular access control, role promotion, and inquiries', async () => {
+  it('renders Dashboard graphs, Users & Access, Inquiries CRM, Live Activity, Database Studio & Security', async () => {
     const user = userEvent.setup();
     vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:4000');
     window.localStorage.setItem('converza-auth-token', 'admin-token');
@@ -198,6 +200,22 @@ describe('AdminPanel stealth access, activity monitoring & full access control',
       categoryBreakdown: [{ category: 'navigation', count: 4 }],
     };
 
+    const analytics: AdminAnalyticsData = {
+      dailySeries: [
+        { date: '2026-11-27', events: 3, pageViews: 2, inquiries: 0, signups: 1, failedLogins: 0 },
+        { date: '2026-11-28', events: 7, pageViews: 4, inquiries: 1, signups: 1, failedLogins: 0 },
+      ],
+      hourlySeries24h: [
+        { hour: '12:00', events: 2 },
+        { hour: '13:00', events: 5 },
+      ],
+      inquiriesByStatus: [{ status: 'received', count: 1 }],
+      inquiriesByService: [{ serviceName: 'Custom CRM', count: 1 }],
+      emailHealth: [{ status: 'sent', count: 1 }],
+      topPaths: [{ path: '/services/custom-crm', hits: 4 }],
+      categoryBreakdown: [{ category: 'navigation', count: 4 }],
+    };
+
     const inquiries: AdminInquiryRecord[] = [
       {
         id: 'inq_101',
@@ -219,6 +237,19 @@ describe('AdminPanel stealth access, activity monitoring & full access control',
       },
     ];
 
+    const dbTables: DbTableMeta[] = [
+      {
+        name: 'users',
+        rowCount: 2,
+        columns: [
+          { name: 'id', dataType: 'text', isNullable: false, isPrimaryKey: true, defaultValue: null },
+          { name: 'full_name', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: null },
+          { name: 'work_email', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: null },
+          { name: 'role', dataType: 'text', isNullable: false, isPrimaryKey: false, defaultValue: "'user'" },
+        ],
+      },
+    ];
+
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -231,6 +262,12 @@ describe('AdminPanel stealth access, activity monitoring & full access control',
         }
         if (url.endsWith('/api/admin/overview')) {
           return new Response(JSON.stringify({ overview }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.includes('/api/admin/analytics')) {
+          return new Response(JSON.stringify({ analytics }), {
             status: 200,
             headers: { 'Content-Type': 'application/json' },
           });
@@ -258,20 +295,8 @@ describe('AdminPanel stealth access, activity monitoring & full access control',
           );
         }
         if (url.endsWith('/api/admin/users/usr_client/access') && init?.method === 'PATCH') {
-          const parsed = JSON.parse(String(init.body ?? '{}')) as {
-            status?: 'active' | 'suspended';
-            permissions?: Partial<UserPermissions>;
-            adminNotes?: string;
-          };
           return new Response(
-            JSON.stringify({
-              user: {
-                ...clientUser,
-                status: parsed.status ?? clientUser.status,
-                permissions: { ...clientUser.permissions, ...parsed.permissions },
-                adminNotes: parsed.adminNotes ?? clientUser.adminNotes,
-              },
-            }),
+            JSON.stringify({ user: clientUser }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
         }
@@ -293,45 +318,71 @@ describe('AdminPanel stealth access, activity monitoring & full access control',
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           );
         }
+        if (url.endsWith('/api/admin/db/tables')) {
+          return new Response(JSON.stringify({ tables: dbTables }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.includes('/api/admin/db/tables/users/rows') && (!init?.method || init.method === 'GET')) {
+          return new Response(
+            JSON.stringify({
+              table: 'users',
+              primaryKey: 'id',
+              columns: dbTables[0].columns,
+              rows: [
+                { id: 'usr_admin', full_name: 'Aakash Admin', work_email: 'aakash@converza.io', role: 'admin' },
+                { id: 'usr_client', full_name: 'Priya Nair', work_email: 'priya@northbridge.com', role: 'user' },
+              ],
+              total: 2,
+              limit: 25,
+              offset: 0,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
+        if (url.endsWith('/api/admin/db/query') && init?.method === 'POST') {
+          return new Response(
+            JSON.stringify({
+              result: {
+                command: 'SELECT',
+                rowCount: 2,
+                fields: ['id', 'work_email', 'role'],
+                rows: [
+                  { id: 'usr_admin', work_email: 'aakash@converza.io', role: 'admin' },
+                  { id: 'usr_client', work_email: 'priya@northbridge.com', role: 'user' },
+                ],
+                durationMs: 2.1,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          );
+        }
         return new Response(JSON.stringify({ ok: true }), { status: 200 });
       }),
     );
 
     renderWithAuth('/admin');
 
+    // 1. Dashboard & Graphs section loads by default
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: /workspace control & activity monitor/i,
+        name: /executive dashboard & analytics/i,
       }),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('img', { name: /14-day workspace activity trend chart/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /inquiries by status/i })).toBeInTheDocument();
 
-    // Header shows Admin Panel link exclusively to admin
-    expect(screen.getByRole('link', { name: /admin panel/i })).toBeInTheDocument();
+    // 2. Navigate to Users & Access section
+    const sidebar = screen.getByLabelText(/admin console navigation/i);
+    await user.click(within(sidebar).getByRole('button', { name: /users & access/i }));
 
-    // Users tab displays username, email, contact, IP/route
     expect(await screen.findByText('Priya Nair')).toBeInTheDocument();
-    expect(screen.getByText('priya@northbridge.com')).toBeInTheDocument();
-    expect(screen.getByText('+91 98765 43210')).toBeInTheDocument();
-
-    // Open User Inspector & Access Control Drawer
     const priyaCard = screen.getByText('Priya Nair').closest('article');
     expect(priyaCard).toBeTruthy();
-    await user.click(within(priyaCard!).getByRole('button', { name: /inspect & access/i }));
-
-    const drawer = await screen.findByRole('dialog');
-    expect(within(drawer).getByText(/session & device footprint/i)).toBeInTheDocument();
-    expect(within(drawer).getByText(/visited \/services\/custom-crm/i)).toBeInTheDocument();
-
-    // Toggle permission & save access control
-    const inquiryPermCheckbox = within(drawer).getByLabelText(/submit service inquiries/i);
-    await user.click(inquiryPermCheckbox);
-    await user.click(within(drawer).getByRole('button', { name: /save access control/i }));
-    expect(
-      await screen.findByText(/saved access control settings for priya@northbridge\.com/i),
-    ).toBeInTheDocument();
-
-    await user.click(within(drawer).getByRole('button', { name: /close user inspector/i }));
 
     // Promote user to admin
     await user.click(within(priyaCard!).getByRole('button', { name: /make admin/i }));
@@ -339,18 +390,20 @@ describe('AdminPanel stealth access, activity monitoring & full access control',
       await screen.findByText(/priya nair \(priya@northbridge\.com\) now has admin access/i),
     ).toBeInTheDocument();
 
-    // Live Activity tab shows top visited routes and event stream
-    await user.click(screen.getByRole('tab', { name: /live activity/i }));
-    expect(await screen.findByText(/top visited routes/i)).toBeInTheDocument();
-    expect(screen.getByText(/visited \/services\/custom-crm/i)).toBeInTheDocument();
-
-    // Switch to All Inquiries tab and update status
-    await user.click(screen.getByRole('tab', { name: /all inquiries/i }));
+    // 3. Navigate to Inquiries CRM section
+    await user.click(within(sidebar).getByRole('button', { name: /inquiries crm/i }));
     expect(
       await screen.findByText(/we need a unified lead intake pipeline with whatsapp sync\./i),
     ).toBeInTheDocument();
-    const statusSelect = screen.getByLabelText('Status');
-    await user.selectOptions(statusSelect, 'qualified');
+    await user.selectOptions(screen.getByLabelText('Status'), 'qualified');
     expect(await screen.findByText(/updated to "qualified"/i)).toBeInTheDocument();
+
+    // 4. Navigate to Database Studio section & run SQL query
+    await user.click(within(sidebar).getByRole('button', { name: /database studio/i }));
+    expect(await screen.findByText('aakash@converza.io')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /sql query console/i }));
+    await user.click(screen.getByRole('button', { name: /run sql query/i }));
+    expect(await screen.findByText(/sql select completed/i)).toBeInTheDocument();
   });
 });

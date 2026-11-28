@@ -1,33 +1,74 @@
-import { Pool } from 'pg';
-import { getEnv } from '../config/env.js';
+import { neon } from '@neondatabase/serverless';
 
-let poolInstance: Pool | null = null;
-
-function shouldUseSsl(connectionString: string): boolean {
-  return (
-    connectionString.includes('sslmode=require') ||
-    connectionString.includes('neon.tech') ||
-    process.env.NODE_ENV === 'production'
-  );
+export interface DbQueryResult<R = Record<string, unknown>> {
+  rows: R[];
+  rowCount: number | null;
+  command?: string;
+  fields?: Array<{ name: string }>;
 }
 
-export function getPool(): Pool {
-  if (poolInstance) return poolInstance;
-  const { DATABASE_URL } = getEnv();
-  poolInstance = new Pool({
-    connectionString: DATABASE_URL,
-    ssl: shouldUseSsl(DATABASE_URL) ? { rejectUnauthorized: false } : undefined,
-    max: 10,
-    idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
-  });
+export interface DbPoolClient {
+  query<R = Record<string, unknown>>(text: string, params?: unknown[]): Promise<DbQueryResult<R>>;
+}
 
-  // Prevent unhandled error crashes when Neon pooler closes idle connections
-  poolInstance.on('error', (err) => {
-    console.error('PostgreSQL pool background error:', err.message);
-  });
+let configuredDatabaseUrl: string | null = null;
+let cachedUrl: string | null = null;
+let cachedClient: DbPoolClient | null = null;
 
-  return poolInstance;
+/**
+ * Sets the PostgreSQL connection string explicitly (used by Cloudflare Worker `fetch` handler
+ * where secrets live on the `env` binding rather than `process.env`).
+ */
+export function configureDatabaseUrl(url: string): void {
+  const trimmed = url.trim();
+  if (trimmed && trimmed !== configuredDatabaseUrl) {
+    configuredDatabaseUrl = trimmed;
+    cachedUrl = null;
+    cachedClient = null;
+  }
+}
+
+function resolveDatabaseUrl(): string {
+  if (configuredDatabaseUrl) return configuredDatabaseUrl;
+  const fromProcess =
+    typeof process !== 'undefined' && process.env ? process.env.DATABASE_URL?.trim() : undefined;
+  if (!fromProcess) {
+    throw new Error('DATABASE_URL is not configured.');
+  }
+  return fromProcess;
+}
+
+/**
+ * Returns a Neon HTTP-backed query client compatible with both Node.js and Cloudflare Workers.
+ * Because `@neondatabase/serverless` runs over stateless HTTPS `fetch`, it never leaks TCP
+ * connections or crosses Cloudflare Worker request I/O boundaries.
+ */
+export function getPool(): DbPoolClient {
+  const url = resolveDatabaseUrl();
+  if (cachedClient && cachedUrl === url) {
+    return cachedClient;
+  }
+
+  const sql = neon(url, { fullResults: true });
+  cachedUrl = url;
+  cachedClient = {
+    async query<R = Record<string, unknown>>(
+      text: string,
+      params?: unknown[],
+    ): Promise<DbQueryResult<R>> {
+      const result = await sql.query(text, params ?? []);
+      return {
+        rows: (result.rows ?? []) as R[],
+        rowCount: result.rowCount ?? (result.rows ? result.rows.length : 0),
+        command: result.command,
+        fields: Array.isArray(result.fields)
+          ? result.fields.map((f: { name: string }) => ({ name: f.name }))
+          : [],
+      };
+    },
+  };
+
+  return cachedClient;
 }
 
 export async function checkDatabaseHealth(): Promise<boolean> {
@@ -37,7 +78,6 @@ export async function checkDatabaseHealth(): Promise<boolean> {
 }
 
 export async function closePool(): Promise<void> {
-  if (!poolInstance) return;
-  await poolInstance.end();
-  poolInstance = null;
+  cachedClient = null;
+  cachedUrl = null;
 }

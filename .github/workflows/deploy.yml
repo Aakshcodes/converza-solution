@@ -32,6 +32,8 @@ jobs:
         run: npm --prefix frontend ci
 
       - name: Run checks and build
+        env:
+          VITE_API_BASE_URL: https://converza-solutions.converza-agency.workers.dev
         run: npm run check
 
       - name: Add SPA 404 fallback

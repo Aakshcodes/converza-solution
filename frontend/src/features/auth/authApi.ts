@@ -23,8 +23,17 @@ export class AuthRequestError extends Error {
 
 export function getApiBaseUrl(): string | null {
   const raw = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
-  if (!raw) return null;
-  return raw.replace(/\/+$/, '');
+  if (raw) return raw.replace(/\/+$/, '');
+  if (typeof window !== 'undefined' && import.meta.env.MODE === 'production') {
+    const { origin, hostname } = window.location;
+    if (hostname.endsWith('.github.io')) {
+      return 'https://converza-solutions.converza-agency.workers.dev';
+    }
+    if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      return origin;
+    }
+  }
+  return null;
 }
 
 export function getStoredAuthToken(): string | null {

@@ -29,7 +29,7 @@ import {
   type InquiryStatus,
 } from './inquiries/validation.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
-import type { InquiryNotifier } from './notifications/email.js';
+import type { InquiryNotifier } from './notifications/emailContent.js';
 
 export interface AppDependencies {
   repository: InquiryRepository;
