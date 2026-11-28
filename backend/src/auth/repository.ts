@@ -52,6 +52,9 @@ export function resolveUserPermissions(
   rawPermissions: unknown,
 ): UserPermissions {
   const defaults = defaultPermissionsForRole(role);
+  if (role === 'admin') {
+    return defaults;
+  }
   if (!rawPermissions || typeof rawPermissions !== 'object' || Array.isArray(rawPermissions)) {
     return defaults;
   }

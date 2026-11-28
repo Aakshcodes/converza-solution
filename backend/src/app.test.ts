@@ -8,6 +8,7 @@ import type { DbExplorerRepository } from './admin/dbExplorer.js';
 import { createApp } from './app.js';
 import {
   defaultPermissionsForRole,
+  resolveUserPermissions,
   type AccessControlUpdate,
   type AdminProfileUpdate,
   type AdminUserSummary,
@@ -1032,5 +1033,24 @@ describe('Converza Part B inquiry, email routing & auth API', () => {
       body: JSON.stringify({ sql: 'SELECT id, work_email, role FROM users;' }),
     });
     expect(sqlRes.status).toBe(200);
+  });
+
+  it('always grants full admin permissions when role is admin even if stored JSON had false values', () => {
+    const resolved = resolveUserPermissions('admin', {
+      canAccessPortal: true,
+      canSubmitInquiries: true,
+      canManageUsers: false,
+      canManageInquiries: false,
+      canViewActivityLogs: false,
+      canExportData: false,
+    });
+    expect(resolved).toEqual({
+      canAccessPortal: true,
+      canSubmitInquiries: true,
+      canManageUsers: true,
+      canManageInquiries: true,
+      canViewActivityLogs: true,
+      canExportData: true,
+    });
   });
 });

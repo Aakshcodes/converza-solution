@@ -210,6 +210,7 @@ export function AdminPanel() {
 
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [busyInquiryId, setBusyInquiryId] = useState<string | null>(null);
+  const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
   const [confirmDeleteInquiryId, setConfirmDeleteInquiryId] = useState<string | null>(null);
 
   // User Inspector Drawer
@@ -241,10 +242,10 @@ export function AdminPanel() {
   });
   const [isSavingInquiry, setIsSavingInquiry] = useState(false);
 
-  const canManageUsers = auth?.user?.permissions?.canManageUsers !== false;
-  const canManageInquiries = auth?.user?.permissions?.canManageInquiries !== false;
-  const canViewLogs = auth?.user?.permissions?.canViewActivityLogs !== false;
-  const canExport = auth?.user?.permissions?.canExportData !== false;
+  const canManageUsers = isAdmin || auth?.user?.permissions?.canManageUsers !== false;
+  const canManageInquiries = isAdmin || auth?.user?.permissions?.canManageInquiries !== false;
+  const canViewLogs = isAdmin || auth?.user?.permissions?.canViewActivityLogs !== false;
+  const canExport = isAdmin || auth?.user?.permissions?.canExportData !== false;
 
   const loadAdminData = useCallback(async () => {
     if (!isAdmin) return;
@@ -509,6 +510,7 @@ export function AdminPanel() {
       );
     } finally {
       setBusyUserId(null);
+      setConfirmDeleteUserId(null);
     }
   };
 
@@ -536,6 +538,7 @@ export function AdminPanel() {
       );
     } finally {
       setBusyUserId(null);
+      setConfirmDeleteUserId(null);
     }
   };
 
@@ -617,6 +620,7 @@ export function AdminPanel() {
       );
     } finally {
       setBusyUserId(null);
+      setConfirmDeleteUserId(null);
     }
   };
 
@@ -1420,6 +1424,28 @@ export function AdminPanel() {
                                     </>
                                   )}
                                 </Button>
+
+                                {confirmDeleteUserId === u.id ? (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={busyUserId === u.id}
+                                    onClick={() => void handleDeleteUser(u)}
+                                  >
+                                    Confirm Delete
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label={`Delete user ${u.workEmail}`}
+                                    disabled={busyUserId === u.id}
+                                    onClick={() => setConfirmDeleteUserId(u.id)}
+                                  >
+                                    <Trash2 size={14} aria-hidden="true" />
+                                    <span>Delete</span>
+                                  </Button>
+                                )}
                               </div>
                             ) : (
                               <span className="text-caption">
