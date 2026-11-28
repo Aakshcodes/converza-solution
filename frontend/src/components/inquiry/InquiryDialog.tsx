@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { SERVICES } from '../../content/services';
@@ -300,7 +301,7 @@ export function InquiryDialog() {
     .filter(Boolean)
     .join(' ');
 
-  return (
+  const dialogNode = (
     <div
       className="inquiry-backdrop"
       role="presentation"
@@ -667,4 +668,6 @@ export function InquiryDialog() {
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialogNode, document.body) : dialogNode;
 }

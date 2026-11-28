@@ -7,6 +7,7 @@ import { HELP_ME_CHOOSE_VALUE, type InquiryDraft } from './types';
 import {
   hasInquiryErrors,
   INQUIRY_LIMITS,
+  resolveServiceChoiceFromPath,
   validateInquiryDraft,
 } from './validation';
 
@@ -137,5 +138,12 @@ describe('submitInquiryDraft', () => {
       retryable: false,
       fieldErrors: { workEmail: 'Use a valid corporate domain.' },
     } satisfies Partial<InquirySubmissionError>);
+  });
+
+  it('infers the active tool slug from service detail paths and falls back otherwise', () => {
+    expect(resolveServiceChoiceFromPath('/services/whatsapp-automation')).toBe('whatsapp-automation');
+    expect(resolveServiceChoiceFromPath('/services/custom-erp')).toBe('custom-erp');
+    expect(resolveServiceChoiceFromPath('/services/unknown-tool')).toBe(HELP_ME_CHOOSE_VALUE);
+    expect(resolveServiceChoiceFromPath('/')).toBe(HELP_ME_CHOOSE_VALUE);
   });
 });

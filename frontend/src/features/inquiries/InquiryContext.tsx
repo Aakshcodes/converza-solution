@@ -11,6 +11,7 @@ import {
   type InquiryDraft,
   type InquiryServiceChoice,
 } from './types';
+import { resolveServiceChoiceFromPath } from './validation';
 
 const INITIAL_DRAFT: InquiryDraft = {
   service: HELP_ME_CHOOSE_VALUE,
@@ -84,7 +85,11 @@ export function InquiryProvider({ children }: { children: ReactNode }) {
         (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       lastTriggerRef.current = activeEl;
 
-      const chosenService = options?.service ?? HELP_ME_CHOOSE_VALUE;
+      const chosenService =
+        options?.service ??
+        (typeof window !== 'undefined'
+          ? resolveServiceChoiceFromPath(window.location.pathname)
+          : HELP_ME_CHOOSE_VALUE);
       const signedInUser = auth?.user;
       if (signedInUser) {
         lastSyncedUserIdRef.current = signedInUser.id;

@@ -22,6 +22,15 @@ export function resolveServiceLabel(choice: InquiryServiceChoice): string {
   return getServiceBySlug(choice)?.name ?? 'Help me choose';
 }
 
+export function resolveServiceChoiceFromPath(pathname: string): InquiryServiceChoice {
+  const match = pathname.match(/^\/services\/([^/?#]+)/);
+  if (match?.[1]) {
+    const found = getServiceBySlug(match[1]);
+    if (found) return found.slug;
+  }
+  return HELP_ME_CHOOSE_VALUE;
+}
+
 export function normalizePhoneInput(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
 }

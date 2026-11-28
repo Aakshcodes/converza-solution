@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +78,16 @@ describe('InquiryDialog & MobileNav focus/scroll lifecycle', () => {
     const menuButton = screen.getByRole('button', { name: /open navigation menu/i });
     await user.click(menuButton);
     expect(document.body.style.overflow).toBe('hidden');
+
+    // Regression check: MobileNav must render outside <header> (portaled to body) so header backdrop-filter never clips it
+    const mobileDrawer = document.getElementById('mobile-navigation-drawer');
+    expect(mobileDrawer).toBeInTheDocument();
+    expect(mobileDrawer?.closest('header')).toBeNull();
+
+    // Both Log in and Sign up options must be clearly visible inside MobileNav
+    const drawerScope = within(mobileDrawer!);
+    expect(drawerScope.getByRole('link', { name: /^log in$/i })).toHaveAttribute('href', '/login');
+    expect(drawerScope.getByRole('link', { name: /^sign up$/i })).toHaveAttribute('href', '/signup');
 
     const drawerInquiryButton = screen
       .getAllByRole('button', { name: /make an inquiry/i })

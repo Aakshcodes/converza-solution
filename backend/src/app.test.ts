@@ -495,8 +495,34 @@ describe('Converza Part B inquiry, email routing & auth API', () => {
 
     expect(formatted.subject).toBe('[Converza Inquiry] Custom ERP — Acme <Ops> & Co');
     expect(formatted.html).toContain('Acme &lt;Ops&gt; &amp; Co');
+    expect(formatted.html).toContain('Custom ERP (custom-erp)');
     expect(formatted.html).not.toContain('<script>');
     expect(formatted.text).toContain('ops@acme.com');
+
+    const pageContextFormatted = formatInquiryEmailContent({
+      id: 'inq_456',
+      serviceSlug: null,
+      serviceName: 'Help me choose',
+      isGeneralGuidance: true,
+      contactNumber: '+91 98765 43210',
+      workEmail: 'lead@acme.com',
+      companyName: 'Acme Logistics',
+      message: 'Interested in automating WhatsApp lead intake.',
+      sourcePath: '/services/whatsapp-automation',
+      capturedAt: '2026-11-28T10:15:00.000Z',
+      status: 'received',
+      emailStatus: 'pending',
+      emailError: null,
+      emailSentAt: null,
+      createdAt: '2026-11-28T10:15:00.000Z',
+      updatedAt: '2026-11-28T10:15:00.000Z',
+    });
+
+    expect(pageContextFormatted.subject).toBe(
+      '[Converza Inquiry] WhatsApp Automation (Help me choose) — Acme Logistics',
+    );
+    expect(pageContextFormatted.text).toContain('Help me choose — raised from WhatsApp Automation');
+    expect(pageContextFormatted.html).toContain('WhatsApp Automation (/services/whatsapp-automation)');
   });
 
   it('returns structured fieldErrors with 400 on invalid inquiry data', async () => {

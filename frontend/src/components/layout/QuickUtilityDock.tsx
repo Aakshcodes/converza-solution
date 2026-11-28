@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUp, Compass, MessageSquarePlus, X } from 'lucide-react
 import { Link, useLocation } from 'react-router-dom';
 import { SERVICES } from '../../content/services';
 import { useInquiry } from '../../features/inquiries/inquiryContextState';
-import { HELP_ME_CHOOSE_VALUE } from '../../features/inquiries/types';
+import { resolveServiceChoiceFromPath } from '../../features/inquiries/validation';
 
 export function QuickUtilityDock() {
   const [visible, setVisible] = useState(false);
@@ -80,6 +80,10 @@ export function QuickUtilityDock() {
               <span>Client Login</span>
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
+            <Link to="/signup" className="quick-dock-item" onClick={() => setMenuOpen(false)}>
+              <span>Create Account (Sign Up)</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
           </div>
 
           <p className="quick-dock-popover-title" style={{ marginTop: 'var(--space-3)' }}>
@@ -120,7 +124,7 @@ export function QuickUtilityDock() {
           onClick={(e) => {
             setMenuOpen(false);
             openInquiry({
-              service: HELP_ME_CHOOSE_VALUE,
+              service: resolveServiceChoiceFromPath(pathname),
               triggerElement: e.currentTarget,
             });
           }}

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { NavLink, useLocation } from 'react-router-dom';
-import { X, ArrowUpRight, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, LogIn, LogOut, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { SERVICES } from '../../content/services';
 import { useOptionalAuth } from '../../features/auth/authContextState';
 import { acquireBodyScrollLock } from '../../utils/scrollLock';
@@ -21,8 +22,9 @@ export function MobileNav({
   returnFocusTo,
 }: MobileNavProps) {
   const auth = useOptionalAuth();
-  const firstName = auth?.user?.fullName.trim().split(/\s+/)[0];
-  const isAdmin = auth?.user?.role === 'admin';
+  const signedInUser = auth?.user ?? null;
+  const firstName = signedInUser?.fullName.trim().split(/\s+/)[0];
+  const isAdmin = signedInUser?.role === 'admin';
   const { pathname } = useLocation();
   const prevPathnameRef = useRef(pathname);
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -93,7 +95,7 @@ export function MobileNav({
     });
   };
 
-  return (
+  const drawer = (
     <div
       className="mobile-nav-backdrop"
       role="presentation"
@@ -109,21 +111,75 @@ export function MobileNav({
         aria-modal="true"
         aria-label="Mobile navigation"
       >
-        <div>
-          <div className="mobile-nav-header">
-            <BrandMark variant="compact" asLink={false} />
-            <button
-              ref={closeButtonRef}
-              type="button"
-              className="mobile-nav-close"
-              onClick={handleCloseWithFocus}
-              aria-label="Close navigation menu"
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
+        <div className="mobile-nav-header">
+          <BrandMark variant="compact" asLink={false} />
+          <button
+            ref={closeButtonRef}
+            type="button"
+            className="mobile-nav-close"
+            onClick={handleCloseWithFocus}
+            aria-label="Close navigation menu"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="mobile-nav-scroll">
+          {/* Immediate Account Actions (Login / Sign Up or Portal / Sign Out) */}
+          <div className="mobile-nav-auth-card" aria-label="Account access">
+            {signedInUser ? (
+              <>
+                <div className="mobile-nav-auth-user">
+                  <strong>{signedInUser.fullName}</strong>
+                  <span>{signedInUser.workEmail}</span>
+                </div>
+                <div className="mobile-nav-auth-actions">
+                  <NavLink
+                    to="/login"
+                    onClick={onClose}
+                    className="mobile-nav-auth-btn mobile-nav-auth-btn--primary"
+                  >
+                    <span>{firstName ? `${firstName} · Portal` : 'Client Portal'}</span>
+                  </NavLink>
+                  <button
+                    type="button"
+                    className="mobile-nav-auth-btn mobile-nav-auth-btn--secondary"
+                    onClick={() => {
+                      void auth?.logout();
+                      onClose();
+                    }}
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="mobile-nav-auth-caption">Client Workspace</span>
+                <div className="mobile-nav-auth-actions">
+                  <NavLink
+                    to="/login"
+                    onClick={onClose}
+                    className="mobile-nav-auth-btn mobile-nav-auth-btn--secondary"
+                  >
+                    <LogIn size={15} aria-hidden="true" />
+                    <span>Log in</span>
+                  </NavLink>
+                  <NavLink
+                    to="/signup"
+                    onClick={onClose}
+                    className="mobile-nav-auth-btn mobile-nav-auth-btn--primary"
+                  >
+                    <UserPlus size={15} aria-hidden="true" />
+                    <span>Sign up</span>
+                  </NavLink>
+                </div>
+              </>
+            )}
           </div>
 
-          <nav aria-label="Mobile pages" className="mobile-nav-links" style={{ marginTop: 16 }}>
+          <nav aria-label="Mobile pages" className="mobile-nav-links">
             <NavLink
               to="/"
               end
@@ -140,14 +196,6 @@ export function MobileNav({
               className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
             >
               <span>All Services</span>
-              <ArrowUpRight size={16} aria-hidden="true" />
-            </NavLink>
-            <NavLink
-              to="/login"
-              onClick={onClose}
-              className={({ isActive }) => `mobile-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              <span>{firstName ? `${firstName} · Client Portal` : 'Client Login / Sign Up'}</span>
               <ArrowUpRight size={16} aria-hidden="true" />
             </NavLink>
             {isAdmin ? (
@@ -180,7 +228,7 @@ export function MobileNav({
           </nav>
         </div>
 
-        <div>
+        <div className="mobile-nav-footer">
           <Button
             variant="primary"
             size="lg"
@@ -198,4 +246,6 @@ export function MobileNav({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(drawer, document.body) : drawer;
 }

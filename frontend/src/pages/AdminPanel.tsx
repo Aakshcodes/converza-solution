@@ -7,6 +7,7 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  Compass,
   Database,
   Download,
   Edit3,
@@ -14,6 +15,7 @@ import {
   Globe,
   Inbox,
   KeyRound,
+  Layers,
   LayoutDashboard,
   Mail,
   Monitor,
@@ -66,6 +68,7 @@ import {
   updateAdminUserProfile,
   updateAdminUserRole,
 } from '../features/admin/adminApi';
+import { getServiceBySlug, SERVICES } from '../content/services';
 import { AuthRequestError } from '../features/auth/authApi';
 import { useOptionalAuth } from '../features/auth/authContextState';
 import type {
@@ -146,6 +149,33 @@ function activityCategoryTone(category: ActivityCategory) {
     default:
       return 'neutral' as const;
   }
+}
+
+function resolveInquiryToolSummary(
+  inq: Pick<AdminInquiryRecord, 'serviceSlug' | 'serviceName' | 'isGeneralGuidance' | 'sourcePath'>,
+) {
+  const pathMatch = inq.sourcePath.match(/^\/services\/([^/?#]+)/);
+  const pageSlug = pathMatch?.[1] ?? null;
+  const pageService = pageSlug ? getServiceBySlug(pageSlug) : undefined;
+  const explicitService = inq.serviceSlug ? getServiceBySlug(inq.serviceSlug) : undefined;
+
+  const toolLabel = explicitService
+    ? explicitService.name
+    : inq.isGeneralGuidance && pageService
+      ? `${inq.serviceName} (from ${pageService.name})`
+      : inq.serviceName;
+
+  const slugLabel = inq.serviceSlug ?? (pageService ? `${pageService.slug} (page)` : 'general-guidance');
+
+  const sourcePageLabel = pageService
+    ? `${pageService.name} (${inq.sourcePath})`
+    : inq.sourcePath === '/'
+      ? 'Home (/)'
+      : inq.sourcePath === '/services'
+        ? 'Services Catalogue (/services)'
+        : inq.sourcePath;
+
+  return { toolLabel, slugLabel, sourcePageLabel, pageService };
 }
 
 export function AdminPanel() {
@@ -345,6 +375,8 @@ export function AdminPanel() {
         item.workEmail.toLowerCase().includes(q) ||
         item.contactNumber.toLowerCase().includes(q) ||
         item.serviceName.toLowerCase().includes(q) ||
+        (item.serviceSlug ?? '').toLowerCase().includes(q) ||
+        item.sourcePath.toLowerCase().includes(q) ||
         item.message.toLowerCase().includes(q)
       );
     });
@@ -771,15 +803,33 @@ export function AdminPanel() {
 
     downloadCsv(
       'converza-inquiries.csv',
-      ['ID', 'Service', 'Company', 'Work Email', 'Contact', 'Status', 'Email Status', 'Created At', 'Message'],
+      [
+        'ID',
+        'Tool / Service',
+        'Service Slug',
+        'General Guidance',
+        'Source Page',
+        'Company',
+        'Work Email',
+        'Contact',
+        'Status',
+        'Email Status',
+        'Email Error',
+        'Created At',
+        'Message',
+      ],
       filteredInquiries.map((i) => [
         i.id,
         i.serviceName,
+        i.serviceSlug ?? '',
+        i.isGeneralGuidance ? 'Yes' : 'No',
+        i.sourcePath,
         i.companyName,
         i.workEmail,
         i.contactNumber,
         i.status,
         i.emailStatus,
+        i.emailError ?? '',
         i.createdAt,
         i.message,
       ]),
@@ -1066,6 +1116,57 @@ export function AdminPanel() {
 
                   <article className="surface-card admin-chart-card admin-chart-card--wide">
                     <HourlyVelocityChart series={analytics?.hourlySeries24h ?? []} />
+                  </article>
+
+                  <article className="surface-card admin-chart-card admin-chart-card--wide">
+                    <div className="admin-chart-card-head">
+                      <h2 className="admin-chart-title">Recent Inquiries &amp; Tool Routing</h2>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setSection('inquiries')}
+                      >
+                        Open Inquiries CRM ({inquiries.length})
+                      </Button>
+                    </div>
+                    {inquiries.length > 0 ? (
+                      <div className="admin-timeline-list">
+                        {inquiries.slice(0, 6).map((inq) => {
+                          const toolInfo = resolveInquiryToolSummary(inq);
+                          return (
+                            <div key={inq.id} className="admin-timeline-item">
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                  <strong>{inq.companyName}</strong>
+                                  <Badge tone="info">{toolInfo.toolLabel}</Badge>
+                                  <Badge tone={statusBadgeTone(inq.status)}>{inq.status}</Badge>
+                                  <Badge tone={emailBadgeTone(inq.emailStatus)}>
+                                    Email: {inq.emailStatus}
+                                  </Badge>
+                                </div>
+                                <span className="text-caption">{formatDateTime(inq.createdAt)}</span>
+                              </div>
+                              <div className="text-caption">
+                                {inq.workEmail} · {inq.contactNumber} · Raised on{' '}
+                                {toolInfo.sourcePageLabel}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-caption" style={{ margin: 0 }}>
+                        No inquiries captured yet.
+                      </p>
+                    )}
                   </article>
                 </div>
               </>
@@ -1371,31 +1472,33 @@ export function AdminPanel() {
 
                 {filteredInquiries.length > 0 ? (
                   <div className="admin-inquiries-list">
-                    {filteredInquiries.map((inq) => (
+                    {filteredInquiries.map((inq) => {
+                      const toolInfo = resolveInquiryToolSummary(inq);
+                      return (
                       <article key={inq.id} className="surface-card admin-inquiry-card">
                         <div className="admin-inquiry-head">
                           <div className="admin-inquiry-title-group">
                             <div className="admin-inquiry-badges">
                               <Badge tone={statusBadgeTone(inq.status)}>{inq.status}</Badge>
-                              <Badge tone="neutral">{inq.serviceName}</Badge>
+                              <Badge tone="info">{toolInfo.toolLabel}</Badge>
                               {inq.isGeneralGuidance ? (
-                                <Badge tone="info">General guidance</Badge>
+                                <Badge tone="neutral">General guidance</Badge>
                               ) : null}
                               <Badge tone={emailBadgeTone(inq.emailStatus)}>
                                 Email: {inq.emailStatus}
                               </Badge>
                             </div>
                             <span className="admin-inquiry-id">
-                              Ref: {inq.id} · Source: {inq.sourcePath}
-                              {inq.serviceSlug ? (
+                              Ref: {inq.id} · Slug: {toolInfo.slugLabel}
+                              {inq.serviceSlug || toolInfo.pageService ? (
                                 <>
                                   {' '}
                                   ·{' '}
                                   <Link
-                                    to={`/services/${inq.serviceSlug}`}
+                                    to={`/services/${inq.serviceSlug ?? toolInfo.pageService?.slug}`}
                                     style={{ textDecoration: 'underline' }}
                                   >
-                                    View service
+                                    View tool page
                                   </Link>
                                 </>
                               ) : null}
@@ -1473,6 +1576,22 @@ export function AdminPanel() {
                         <div className="admin-inquiry-meta-grid">
                           <div className="admin-detail-item">
                             <span className="admin-detail-label">
+                              <Layers size={11} aria-hidden="true" />
+                              <span>Tool / Service</span>
+                            </span>
+                            <span className="admin-detail-value">{toolInfo.toolLabel}</span>
+                          </div>
+
+                          <div className="admin-detail-item">
+                            <span className="admin-detail-label">
+                              <Compass size={11} aria-hidden="true" />
+                              <span>Raised From Page</span>
+                            </span>
+                            <span className="admin-detail-value">{toolInfo.sourcePageLabel}</span>
+                          </div>
+
+                          <div className="admin-detail-item">
+                            <span className="admin-detail-label">
                               <Building2 size={11} aria-hidden="true" />
                               <span>Company</span>
                             </span>
@@ -1523,7 +1642,8 @@ export function AdminPanel() {
                           </span>
                         </div>
                       </article>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="surface-card admin-empty-card">
@@ -1979,6 +2099,29 @@ export function AdminPanel() {
                     {INQUIRY_STATUS_OPTIONS.map((st) => (
                       <option key={st} value={st}>
                         {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field-group">
+                  <label htmlFor="ei-service" className="admin-detail-label">
+                    Tool / Service
+                  </label>
+                  <select
+                    id="ei-service"
+                    className="admin-compact-input"
+                    value={inquiryDraft.serviceName}
+                    onChange={(e) =>
+                      setInquiryDraft((p) => ({
+                        ...p,
+                        serviceName: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="Help me choose">Help me choose</option>
+                    {SERVICES.map((svc) => (
+                      <option key={svc.slug} value={svc.name}>
+                        {svc.name}
                       </option>
                     ))}
                   </select>

@@ -486,12 +486,16 @@ export function UserInspectorDrawer({
               <div className="admin-timeline-list">
                 {data.inquiries.map((inq) => (
                   <div key={inq.id} className="admin-timeline-item">
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 700 }}>
-                        {inq.serviceName}
+                        {inq.serviceName} · {inq.companyName}
                       </span>
                       <Badge tone="neutral">{inq.status}</Badge>
                     </div>
+                    <span className="text-caption" style={{ fontSize: 11 }}>
+                      {inq.serviceSlug ? `Slug: ${inq.serviceSlug} · ` : ''}
+                      {formatDateTime(inq.createdAt)}
+                    </span>
                     <p className="text-caption" style={{ margin: 0 }}>
                       {inq.message}
                     </p>
